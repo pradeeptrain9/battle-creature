@@ -1,0 +1,768 @@
+import './index.css';
+
+import { StrictMode, useEffect, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { showToast } from '@devvit/web/client';
+import type { GleamResponse, InitResponse } from '../shared/api';
+import {
+  ELEMENT_LABEL,
+  HEAVY_AT,
+  MAX_MONS,
+  PARTY,
+  RING,
+  STARTERS,
+  SPECIES,
+  catchChance,
+  foeMove,
+  gainXp,
+  makeMon,
+  maxHp,
+  movesFor,
+  newUid,
+  playerFirst,
+  species,
+  strike,
+  teamLevel,
+  todayUTC,
+  typeMult,
+  wildFor,
+  xpReward,
+  xpToNext,
+  type Mon,
+  type Move,
+  type MoveElement,
+  type Save,
+} from '../shared/game';
+import { Critter, type Anim } from './Critter';
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const nameOf = (m: Mon) => species(m.sp).name;
+
+const El = ({ el }: { el: MoveElement }) => (
+  <span className={`el el-${el}`}>{ELEMENT_LABEL[el]}</span>
+);
+
+const Hp = ({ m }: { m: Mon }) => {
+  const f = Math.max(0, m.hp) / maxHp(m);
+  return (
+    <div className="hp" aria-label={`HP ${m.hp} of ${maxHp(m)}`}>
+      <i
+        style={{ width: `${f * 100}%` }}
+        className={f < 0.25 ? 'low' : f < 0.5 ? 'mid' : ''}
+      />
+    </div>
+  );
+};
+
+type Side = 'me' | 'foe';
+type Pop = {
+  id: number;
+  side: Side;
+  text: string;
+  kind: 'dmg' | 'super' | 'weak' | 'miss';
+};
+type End = {
+  kind: 'win' | 'caught' | 'lost' | 'fled';
+  title: string;
+  lines: string[];
+  next: Save;
+};
+type BS = { party: Mon[]; foe: Mon; active: number };
+
+let popId = 0;
+
+const Battle = ({
+  save,
+  foe0,
+  gleam,
+  onDone,
+}: {
+  save: Save;
+  foe0: Mon;
+  gleam: boolean;
+  onDone: (s: Save, caught: boolean) => void;
+}) => {
+  const [view, setView] = useState<BS>(() => ({
+    party: save.mons.slice(0, PARTY).map((m) => ({ ...m, hp: maxHp(m) })),
+    foe: foe0,
+    active: 0,
+  }));
+  // async turn code reads the ref; render reads `view`
+  const S = useRef(view);
+  const commit = (next: BS) => {
+    S.current = next;
+    setView(next);
+  };
+  const fought = useRef(new Set([save.mons[0]!.uid]));
+  const [anim, setAnim] = useState<Record<Side, Anim>>({
+    me: 'enter',
+    foe: 'enter',
+  });
+  const [log, setLog] = useState(
+    `${gleam ? 'A gleaming' : 'A wild'} ${nameOf(foe0)} appeared!`
+  );
+  const [busy, setBusy] = useState(true);
+  const [fx, setFx] = useState<{
+    id: number;
+    side: Side;
+    el: MoveElement;
+  } | null>(null);
+  const [pops, setPops] = useState<Pop[]>([]);
+  const [snare, setSnare] = useState<'' | 'throw' | 'shake' | 'lock' | 'burst'>(
+    ''
+  );
+  const [end, setEnd] = useState<End | null>(null);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setAnim({ me: 'idle', foe: 'idle' });
+      setBusy(false);
+    }, 700);
+    return () => clearTimeout(t);
+  }, []);
+
+  const label = (side: Side, m: Mon) =>
+    side === 'foe' ? `${gleam ? 'Gleaming' : 'Wild'} ${nameOf(m)}` : nameOf(m);
+  const pop = (side: Side, text: string, kind: Pop['kind']) => {
+    const p = { id: ++popId, side, text, kind };
+    setPops((ps) => [...ps, p]);
+    setTimeout(() => setPops((ps) => ps.filter((x) => x.id !== p.id)), 1100);
+  };
+  const setOne = (side: Side, a: Anim) => setAnim((x) => ({ ...x, [side]: a }));
+
+  /** One attack with its animation. Returns true if the defender fainted. */
+  const hitStep = async (from: Side, move: Move) => {
+    const s = S.current;
+    const to: Side = from === 'me' ? 'foe' : 'me';
+    const a = from === 'me' ? s.party[s.active]! : s.foe;
+    const d = from === 'me' ? s.foe : s.party[s.active]!;
+    setLog(`${label(from, a)} used ${move.name}!`);
+    setOne(from, 'lunge');
+    await sleep(280);
+    const r = strike(a, d, move, Math.random);
+    if (!r.hit) {
+      pop(to, 'Miss', 'miss');
+      setLog(`${label(from, a)}'s ${move.name} missed!`);
+    } else {
+      setFx({ id: ++popId, side: to, el: move.element });
+      setOne(to, 'hit');
+      const hp = Math.max(0, d.hp - r.dmg);
+      commit(
+        to === 'foe'
+          ? { ...s, foe: { ...s.foe, hp } }
+          : {
+              ...s,
+              party: s.party.map((m, i) => (i === s.active ? { ...m, hp } : m)),
+            }
+      );
+      pop(to, `-${r.dmg}`, r.mult > 1 ? 'super' : r.mult < 1 ? 'weak' : 'dmg');
+      if (r.mult > 1)
+        setLog(
+          `${move.name} is strong against ${ELEMENT_LABEL[species(d.sp).element]}!`
+        );
+      if (r.mult < 1) setLog(`${move.name} barely scratched ${label(to, d)}.`);
+    }
+    await sleep(700);
+    setAnim({ me: 'idle', foe: 'idle' });
+    const now =
+      to === 'foe' ? S.current.foe : S.current.party[S.current.active]!;
+    if (now.hp > 0) return false;
+    setOne(to, 'faint');
+    setLog(`${label(to, now)} fainted!`);
+    await sleep(900);
+    return true;
+  };
+
+  const finish = (kind: End['kind']) => {
+    const s = S.current;
+    const foe = s.foe;
+    const lines: string[] = [];
+    let mons = save.mons;
+    if (kind === 'win' || kind === 'caught') {
+      const xp =
+        kind === 'caught' ? Math.floor(xpReward(foe) / 2) : xpReward(foe);
+      lines.push(`+${xp} XP to fighters, half to the rest of the party`);
+      mons = mons.map((m, i) => {
+        if (i >= PARTY) return m;
+        const { mon, gained } = gainXp(
+          m,
+          fought.current.has(m.uid) ? xp : Math.floor(xp / 2)
+        );
+        if (gained) lines.push(`${nameOf(m)} grew to Lv ${mon.level}!`);
+        if (m.level < HEAVY_AT && mon.level >= HEAVY_AT)
+          lines.push(`${nameOf(m)} learned ${movesFor(mon)[2]!.name}!`);
+        return mon;
+      });
+    }
+    if (kind === 'caught') {
+      if (mons.length < MAX_MONS)
+        mons = [...mons, { ...foe, uid: newUid(), hp: maxHp(foe), xp: 0 }];
+      else lines.push('Your den is full, so it wandered home.');
+      if (!save.dex.includes(foe.sp))
+        lines.unshift(`New species in your Bramblebook!`);
+    }
+    if (kind === 'lost')
+      lines.push('Your team limped back to camp and is resting up.');
+    const next: Save = {
+      ...save,
+      mons,
+      wins: save.wins + (kind === 'win' ? 1 : 0),
+      dex:
+        kind === 'caught' && !save.dex.includes(foe.sp)
+          ? [...save.dex, foe.sp]
+          : save.dex,
+      gleamDate: gleam ? todayUTC() : save.gleamDate,
+    };
+    const title = {
+      win: 'Victory!',
+      caught: `${gleam ? 'Gleaming ' : ''}${nameOf(foe)} caught!`,
+      lost: 'Your team fainted',
+      fled: 'Got away safely',
+    }[kind];
+    setEnd({ kind, title, lines, next });
+  };
+
+  /** Bring in the next healthy creature, or lose. */
+  const meFainted = async () => {
+    const s = S.current;
+    const next = s.party.findIndex((m) => m.hp > 0);
+    if (next < 0) return finish('lost');
+    commit({ ...s, active: next });
+    fought.current.add(s.party[next]!.uid);
+    setLog(`Go, ${nameOf(s.party[next]!)}!`);
+    setOne('me', 'enter');
+    await sleep(650);
+    setOne('me', 'idle');
+  };
+
+  const foeTurn = async () => {
+    const s = S.current;
+    if (await hitStep('foe', foeMove(s.foe, s.party[s.active]!, Math.random)))
+      await meFainted();
+  };
+
+  const act = async (fn: () => Promise<void>) => {
+    if (busy || end) return;
+    setBusy(true);
+    await fn();
+    setBusy(false);
+  };
+
+  const attack = (move: Move) =>
+    act(async () => {
+      const s = S.current;
+      const order: Side[] = playerFirst(s.party[s.active]!, s.foe)
+        ? ['me', 'foe']
+        : ['foe', 'me'];
+      for (const side of order) {
+        if (side === 'me') {
+          if (await hitStep('me', move)) return finish('win');
+        } else if (
+          await hitStep(
+            'foe',
+            foeMove(
+              S.current.foe,
+              S.current.party[S.current.active]!,
+              Math.random
+            )
+          )
+        ) {
+          return meFainted();
+        }
+      }
+    });
+
+  const tryCatch = () =>
+    act(async () => {
+      const foe = S.current.foe;
+      const ok = Math.random() < catchChance(foe);
+      setLog('You toss a bramble snare…');
+      setSnare('throw');
+      await sleep(500);
+      setOne('foe', 'caught');
+      setSnare('shake');
+      await sleep(ok ? 1600 : 1000);
+      if (ok) {
+        setSnare('lock');
+        setLog(`Gotcha! ${nameOf(foe)} joined your team!`);
+        await sleep(800);
+        return finish('caught');
+      }
+      setSnare('burst');
+      setOne('foe', 'enter');
+      setLog(`${nameOf(foe)} wriggled free!`);
+      await sleep(700);
+      setSnare('');
+      setOne('foe', 'idle');
+      await foeTurn();
+    });
+
+  const swap = (i: number) =>
+    act(async () => {
+      setOne('me', 'gone');
+      await sleep(300);
+      commit({ ...S.current, active: i });
+      fought.current.add(S.current.party[i]!.uid);
+      setLog(`Go, ${nameOf(S.current.party[i]!)}!`);
+      setOne('me', 'enter');
+      await sleep(600);
+      setOne('me', 'idle');
+      await foeTurn();
+    });
+
+  const run = () =>
+    act(async () => {
+      setOne('me', 'gone');
+      setLog('You slipped back into the bramble.');
+      await sleep(500);
+      finish('fled');
+    });
+
+  const me = view.party[view.active]!;
+  const foe = view.foe;
+  const meEl = species(me.sp).element;
+  const foeEl = species(foe.sp).element;
+  const locked = busy || !!end;
+
+  return (
+    <div className="screen battle">
+      <div className={`arena bg-${foeEl}`}>
+        <div className="info foe-info">
+          <div className="info-top">
+            <b>{gleam ? `✦ ${nameOf(foe)}` : nameOf(foe)}</b>
+            <span>Lv {foe.level}</span>
+          </div>
+          <El el={foeEl} />
+          <Hp m={foe} />
+        </div>
+        <div className="spot foe-spot">
+          <Critter
+            sp={foe.sp}
+            anim={anim.foe}
+            flip
+            size={128}
+            gleam={foe.gleam}
+          />
+          {snare && <div className={`snare s-${snare}`} aria-hidden />}
+        </div>
+        <div className="spot me-spot">
+          <Critter sp={me.sp} anim={anim.me} size={144} />
+        </div>
+        <div className="info me-info">
+          <div className="info-top">
+            <b>{nameOf(me)}</b>
+            <span>Lv {me.level}</span>
+          </div>
+          <El el={meEl} />
+          <Hp m={me} />
+          <div className="hp-num">
+            {me.hp}/{maxHp(me)}
+          </div>
+        </div>
+        {fx && (
+          <div
+            key={fx.id}
+            className={`fx fx-${fx.side} el-bg-${fx.el}`}
+            aria-hidden
+          />
+        )}
+        {pops.map((p) => (
+          <div key={p.id} className={`pop pop-${p.side} pop-${p.kind}`}>
+            {p.text}
+            {p.kind === 'super' && <small>strong!</small>}
+            {p.kind === 'weak' && <small>weak</small>}
+          </div>
+        ))}
+      </div>
+
+      <div className="log" aria-live="polite">
+        {log}
+      </div>
+
+      <div className="actions">
+        {movesFor(me).map((m) => {
+          const mult = typeMult(m.element, foeEl);
+          return (
+            <button
+              key={m.id}
+              className={`move el-edge-${m.element}`}
+              disabled={locked}
+              onClick={() => attack(m)}
+            >
+              <b>{m.name}</b>
+              <span>
+                <El el={m.element} /> {m.power} pow · {Math.round(m.acc * 100)}%
+                {mult > 1 && <em className="good"> strong</em>}
+                {mult < 1 && <em className="bad"> weak</em>}
+              </span>
+            </button>
+          );
+        })}
+        <button
+          className="move catch"
+          disabled={locked}
+          onClick={() => void tryCatch()}
+        >
+          <b>Snare</b>
+          <span>{Math.round(catchChance(foe) * 100)}% to catch</span>
+        </button>
+      </div>
+      <div className="bench">
+        {view.party.map((m, i) => (
+          <button
+            key={m.uid}
+            className={`bench-mon ${i === view.active ? 'on' : ''}`}
+            disabled={locked || i === view.active || m.hp <= 0}
+            onClick={() => swap(i)}
+            aria-label={`Swap to ${nameOf(m)}`}
+          >
+            <Critter sp={m.sp} size={34} anim={m.hp <= 0 ? 'gone' : 'idle'} />
+            <i style={{ width: `${(m.hp / maxHp(m)) * 100}%` }} />
+          </button>
+        ))}
+        <button className="run" disabled={locked} onClick={() => void run()}>
+          Run
+        </button>
+      </div>
+
+      {end && (
+        <div className="overlay">
+          <div className={`sheet end-${end.kind}`}>
+            {end.kind === 'caught' && (
+              <Critter sp={foe.sp} size={110} gleam={foe.gleam} />
+            )}
+            <h2>{end.title}</h2>
+            {end.lines.map((l) => (
+              <p key={l}>{l}</p>
+            ))}
+            <button
+              className="btn big"
+              onClick={() => onDone(end.next, end.kind === 'caught')}
+            >
+              Back to camp
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const Starter = ({ onPick }: { onPick: (sp: string) => void }) => (
+  <div className="screen center">
+    <div className="brand big">Bramblebound</div>
+    <p className="sub center-text">
+      Creatures hide in the bramble. Pick a first companion, and your first
+      fight starts right away.
+    </p>
+    <div className="starters">
+      {STARTERS.map((id) => {
+        const s = species(id);
+        return (
+          <button key={id} className="starter" onClick={() => onPick(id)}>
+            <Critter sp={id} size={92} />
+            <b>{s.name}</b>
+            <El el={s.element} />
+          </button>
+        );
+      })}
+    </div>
+  </div>
+);
+
+const Ring = () => (
+  <div className="ring">
+    {RING.map((el, i) => (
+      <span key={el}>
+        <El el={el} />
+        {i < RING.length - 1 && <span className="arrow">›</span>}
+      </span>
+    ))}
+    <span className="arrow">›</span>
+    <El el={RING[0]!} />
+  </div>
+);
+
+const Camp = ({
+  init,
+  save,
+  onWander,
+  onGleam,
+  onLead,
+}: {
+  init: InitResponse;
+  save: Save;
+  onWander: () => void;
+  onGleam: () => void;
+  onLead: (uid: string) => void;
+}) => {
+  const [modal, setModal] = useState<'help' | 'board' | null>(null);
+  const lead = save.mons[0]!;
+  const ls = species(lead.sp);
+  const tried = save.gleamDate === init.gleam.date;
+  return (
+    <div className="screen camp">
+      <div className="top">
+        <div className="brand">Bramblebound</div>
+        <div className="top-right">
+          <button className="chip-btn" onClick={() => setModal('board')}>
+            Keepers
+          </button>
+          <button
+            className="help"
+            onClick={() => setModal('help')}
+            aria-label="How to play"
+          >
+            ?
+          </button>
+        </div>
+      </div>
+
+      <div className={`hero bg-${ls.element}`}>
+        <Critter sp={lead.sp} size={120} gleam={lead.gleam} />
+        <div className="hero-info">
+          <div className="meta">Leading your party</div>
+          <h2>
+            {ls.name} <span>Lv {lead.level}</span>
+          </h2>
+          <El el={ls.element} />
+          <div
+            className="xp"
+            aria-label={`XP ${lead.xp} of ${xpToNext(lead.level)}`}
+          >
+            <i
+              style={{ width: `${(lead.xp / xpToNext(lead.level)) * 100}%` }}
+            />
+          </div>
+          <p className="blurb">{ls.blurb}</p>
+        </div>
+      </div>
+
+      <button className="btn big wander" onClick={onWander}>
+        Wander the bramble
+      </button>
+
+      <button
+        className={`gleam-card ${tried ? 'done' : ''}`}
+        onClick={onGleam}
+        disabled={tried}
+      >
+        <Critter sp={init.gleam.sp} size={54} gleam />
+        <span>
+          <b>
+            {tried
+              ? "You tracked today's gleam"
+              : `A gleaming ${species(init.gleam.sp).name} was spotted`}
+          </b>
+          <small>
+            {init.gleam.caughtBy}{' '}
+            {init.gleam.caughtBy === 1 ? 'keeper has' : 'keepers have'} caught
+            one today · one try each
+          </small>
+        </span>
+      </button>
+
+      <div className="section-head">
+        <b>Your creatures</b>
+        <span className="meta">
+          Bramblebook {save.dex.length}/{SPECIES.length} · {save.wins} wins
+        </span>
+      </div>
+      <div className="den">
+        {save.mons.map((m, i) => (
+          <button
+            key={m.uid}
+            className={`den-mon ${i < PARTY ? 'party' : ''}`}
+            onClick={() => onLead(m.uid)}
+            aria-label={`Lead with ${nameOf(m)}`}
+          >
+            <Critter sp={m.sp} size={48} gleam={m.gleam} />
+            <b>{nameOf(m)}</b>
+            <span>Lv {m.level}</span>
+          </button>
+        ))}
+      </div>
+      <p className="meta small center-text">
+        First {PARTY} fight. Tap a creature to make it your lead.
+      </p>
+      {!init.username && (
+        <p className="meta small center-text">
+          Log in to Reddit to keep your progress.
+        </p>
+      )}
+
+      {modal && (
+        <div className="overlay" onClick={() => setModal(null)}>
+          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+            {modal === 'help' ? (
+              <>
+                <h2>How to play</h2>
+                <p>
+                  Wander to meet a wild creature. Fight it, or weaken it and
+                  throw a snare: lower HP means a better catch.
+                </p>
+                <Ring />
+                <p className="meta">
+                  Each element beats the next one (1.5×) and is weak to the one
+                  before (0.67×). Moves of a creature’s own element hit 1.2×
+                  harder. Big moves unlock at Lv {HEAVY_AT}.
+                </p>
+              </>
+            ) : (
+              <>
+                <h2>Top keepers</h2>
+                {init.board.length === 0 && (
+                  <p className="meta">No one yet. Be the first.</p>
+                )}
+                <ol className="board-list">
+                  {init.board.map((r) => (
+                    <li
+                      key={r.name}
+                      className={r.name === init.username ? 'me' : ''}
+                    >
+                      <span>u/{r.name}</span>
+                      <span className="meta">
+                        {r.dex} species · {r.wins} wins
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
+            <button className="btn" onClick={() => setModal(null)}>
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+type Fight = { key: number; foe: Mon; gleam: boolean };
+
+const App = () => {
+  const [init, setInit] = useState<InitResponse | null>(null);
+  const [save, setSave] = useState<Save | null>(null);
+  const [fight, setFight] = useState<Fight | null>(null);
+  const [err, setErr] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/init')
+      .then((r) => r.json() as Promise<InitResponse>)
+      .then((d) => {
+        setInit(d);
+        setSave(d.save);
+      })
+      .catch(() => setErr(true));
+  }, []);
+
+  const persist = (s: Save) => {
+    setSave(s);
+    if (!init?.username) return;
+    fetch('/api/save', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ save: s }),
+    })
+      .then((r) => {
+        if (!r.ok) showToast('Could not save progress');
+      })
+      .catch(() => showToast('Could not save progress'));
+  };
+
+  if (err)
+    return (
+      <div className="screen center">
+        Could not reach the bramble. Try again in a moment.
+      </div>
+    );
+  if (!init)
+    return <div className="screen center meta">Rustling the bushes…</div>;
+
+  if (!save)
+    return (
+      <Starter
+        onPick={(sp) => {
+          const s: Save = {
+            v: 1,
+            mons: [makeMon(sp, 3)],
+            wins: 0,
+            dex: [sp],
+            gleamDate: null,
+          };
+          persist(s);
+          setFight({
+            key: Date.now(),
+            foe: wildFor(2, Math.random),
+            gleam: false,
+          });
+        }}
+      />
+    );
+
+  if (fight)
+    return (
+      <Battle
+        key={fight.key}
+        save={save}
+        foe0={fight.foe}
+        gleam={fight.gleam}
+        onDone={(s, caught) => {
+          persist(s);
+          setFight(null);
+          if (fight.gleam && init.username)
+            fetch('/api/gleam', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ caught }),
+            })
+              .then((r) => r.json() as Promise<GleamResponse>)
+              .then((g) =>
+                setInit((i) =>
+                  i ? { ...i, gleam: { ...i.gleam, caughtBy: g.caughtBy } } : i
+                )
+              )
+              .catch(() => {});
+        }}
+      />
+    );
+
+  return (
+    <Camp
+      init={init}
+      save={save}
+      onWander={() =>
+        setFight({
+          key: Date.now(),
+          foe: wildFor(teamLevel(save), Math.random),
+          gleam: false,
+        })
+      }
+      onGleam={() =>
+        setFight({
+          key: Date.now(),
+          foe: makeMon(
+            init.gleam.sp,
+            Math.min(30, Math.round(teamLevel(save)) + 2),
+            true
+          ),
+          gleam: true,
+        })
+      }
+      onLead={(uid) => {
+        const m = save.mons.find((x) => x.uid === uid)!;
+        persist({
+          ...save,
+          mons: [m, ...save.mons.filter((x) => x.uid !== uid)],
+        });
+      }}
+    />
+  );
+};
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>
+);

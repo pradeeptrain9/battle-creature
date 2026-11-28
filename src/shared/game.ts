@@ -1,0 +1,427 @@
+// Bramblebound core rules: elements, species, moves and battle math. Pure, shared by client, server and tests.
+
+export type Element = 'ember' | 'moss' | 'stone' | 'gust' | 'brine';
+export type MoveElement = Element | 'plain';
+
+/** Each element beats the next one in the ring: ember burns moss, moss splits stone, stone walls gust, gust scatters brine, brine douses ember. */
+export const RING: Element[] = ['ember', 'moss', 'stone', 'gust', 'brine'];
+
+export const ELEMENT_LABEL: Record<MoveElement, string> = {
+  ember: 'Ember',
+  moss: 'Moss',
+  stone: 'Stone',
+  gust: 'Gust',
+  brine: 'Brine',
+  plain: 'Plain',
+};
+
+const beats = (a: Element) => RING[(RING.indexOf(a) + 1) % RING.length]!;
+
+export const STRONG = 1.5;
+export const WEAK = 0.67;
+
+/** Damage multiplier for a move of element `atk` hitting a creature of element `def`. */
+export const typeMult = (atk: MoveElement, def: Element): number => {
+  if (atk === 'plain') return 1;
+  if (beats(atk) === def) return STRONG;
+  if (beats(def) === atk) return WEAK;
+  return 1;
+};
+
+export type Move = {
+  id: string;
+  name: string;
+  element: MoveElement;
+  power: number;
+  acc: number;
+};
+
+export const MOVES: Record<string, Move> = {
+  bonk: { id: 'bonk', name: 'Bonk', element: 'plain', power: 35, acc: 1 },
+  flick: {
+    id: 'flick',
+    name: 'Spark Flick',
+    element: 'ember',
+    power: 50,
+    acc: 0.95,
+  },
+  kiln: {
+    id: 'kiln',
+    name: 'Kiln Burst',
+    element: 'ember',
+    power: 80,
+    acc: 0.75,
+  },
+  lash: {
+    id: 'lash',
+    name: 'Thorn Lash',
+    element: 'moss',
+    power: 50,
+    acc: 0.95,
+  },
+  bloom: {
+    id: 'bloom',
+    name: 'Bloom Bash',
+    element: 'moss',
+    power: 80,
+    acc: 0.75,
+  },
+  pelt: {
+    id: 'pelt',
+    name: 'Pebble Pelt',
+    element: 'stone',
+    power: 50,
+    acc: 0.95,
+  },
+  drop: {
+    id: 'drop',
+    name: 'Boulder Drop',
+    element: 'stone',
+    power: 80,
+    acc: 0.75,
+  },
+  nip: { id: 'nip', name: 'Gust Nip', element: 'gust', power: 50, acc: 0.95 },
+  squall: {
+    id: 'squall',
+    name: 'Squall Spin',
+    element: 'gust',
+    power: 80,
+    acc: 0.75,
+  },
+  spray: {
+    id: 'spray',
+    name: 'Salt Spray',
+    element: 'brine',
+    power: 50,
+    acc: 0.95,
+  },
+  under: {
+    id: 'under',
+    name: 'Undertow',
+    element: 'brine',
+    power: 80,
+    acc: 0.75,
+  },
+};
+
+const ELEMENT_MOVES: Record<Element, [string, string]> = {
+  ember: ['flick', 'kiln'],
+  moss: ['lash', 'bloom'],
+  stone: ['pelt', 'drop'],
+  gust: ['nip', 'squall'],
+  brine: ['spray', 'under'],
+};
+
+/** Level at which the heavy elemental move unlocks. */
+export const HEAVY_AT = 5;
+export const MAX_LEVEL = 30;
+
+type Base = { hp: number; atk: number; def: number; spd: number };
+export type Species = {
+  id: string;
+  name: string;
+  element: Element;
+  base: Base;
+  blurb: string;
+};
+
+export const SPECIES: Species[] = [
+  {
+    id: 'cindrel',
+    name: 'Cindrel',
+    element: 'ember',
+    base: { hp: 20, atk: 13, def: 10, spd: 14 },
+    blurb: 'Naps in warm ash. Its tail never quite goes out.',
+  },
+  {
+    id: 'wickit',
+    name: 'Wickit',
+    element: 'ember',
+    base: { hp: 18, atk: 15, def: 9, spd: 12 },
+    blurb: 'A candle that wandered off. Drips when nervous.',
+  },
+  {
+    id: 'mossup',
+    name: 'Mossup',
+    element: 'moss',
+    base: { hp: 23, atk: 11, def: 12, spd: 10 },
+    blurb: 'Sprouts a new leaf after every win.',
+  },
+  {
+    id: 'thornlet',
+    name: 'Thornlet',
+    element: 'moss',
+    base: { hp: 21, atk: 13, def: 13, spd: 8 },
+    blurb: 'Prickly outside, very huggable inside. Probably.',
+  },
+  {
+    id: 'pebblin',
+    name: 'Pebblin',
+    element: 'stone',
+    base: { hp: 22, atk: 11, def: 15, spd: 7 },
+    blurb: 'Rolls downhill on purpose. Rolls uphill by accident.',
+  },
+  {
+    id: 'grumbo',
+    name: 'Grumbo',
+    element: 'stone',
+    base: { hp: 27, atk: 14, def: 14, spd: 5 },
+    blurb: 'Has been frowning since the last ice age.',
+  },
+  {
+    id: 'puffwing',
+    name: 'Puffwing',
+    element: 'gust',
+    base: { hp: 18, atk: 12, def: 9, spd: 16 },
+    blurb: 'Half cloud, half bird, all fluff.',
+  },
+  {
+    id: 'whirlee',
+    name: 'Whirlee',
+    element: 'gust',
+    base: { hp: 19, atk: 14, def: 10, spd: 15 },
+    blurb: 'Spins its tuft to steer. Gets dizzy anyway.',
+  },
+  {
+    id: 'splooch',
+    name: 'Splooch',
+    element: 'brine',
+    base: { hp: 22, atk: 12, def: 11, spd: 11 },
+    blurb: 'Leaves a salty puddle wherever it sits.',
+  },
+  {
+    id: 'glubb',
+    name: 'Glubb',
+    element: 'brine',
+    base: { hp: 24, atk: 13, def: 12, spd: 9 },
+    blurb: 'Blows bubbles when happy, bigger bubbles when angry.',
+  },
+];
+
+export const STARTERS = ['cindrel', 'mossup', 'splooch'];
+
+const BY_ID = new Map(SPECIES.map((s) => [s.id, s]));
+export const species = (id: string): Species => BY_ID.get(id) ?? SPECIES[0]!;
+export const isSpecies = (id: unknown): id is string =>
+  typeof id === 'string' && BY_ID.has(id);
+
+/** A creature you own (or a wild one). `hp` is current HP during a battle. */
+export type Mon = {
+  uid: string;
+  sp: string;
+  level: number;
+  xp: number;
+  hp: number;
+  gleam?: boolean;
+};
+
+export const stats = (sp: Species, level: number) => ({
+  hp: Math.floor(sp.base.hp * (1 + level * 0.15)) + 10,
+  atk: Math.floor(sp.base.atk * (1 + level * 0.1)),
+  def: Math.floor(sp.base.def * (1 + level * 0.1)),
+  spd: Math.floor(sp.base.spd * (1 + level * 0.1)),
+});
+
+export const maxHp = (m: Pick<Mon, 'sp' | 'level'>) =>
+  stats(species(m.sp), m.level).hp;
+
+export const movesFor = (m: Pick<Mon, 'sp' | 'level'>): Move[] => {
+  const [light, heavy] = ELEMENT_MOVES[species(m.sp).element];
+  return [
+    MOVES.bonk!,
+    MOVES[light]!,
+    ...(m.level >= HEAVY_AT ? [MOVES[heavy]!] : []),
+  ];
+};
+
+/** Same-element bonus when a creature uses a move of its own element. */
+export const SAME_BONUS = 1.2;
+
+/** Damage before the hit roll. `roll` is the 0.85–1 random spread; pass 1 for the max. */
+export const damage = (
+  atk: Pick<Mon, 'sp' | 'level'>,
+  def: Pick<Mon, 'sp' | 'level'>,
+  move: Move,
+  roll = 1
+): number => {
+  const a = species(atk.sp);
+  const d = species(def.sp);
+  const sa = stats(a, atk.level);
+  const sd = stats(d, def.level);
+  const raw =
+    (((2 * atk.level) / 5 + 2) * move.power * (sa.atk / sd.def)) / 25 + 2;
+  const same = move.element === a.element ? SAME_BONUS : 1;
+  return Math.max(
+    1,
+    Math.floor(raw * same * typeMult(move.element, d.element) * roll)
+  );
+};
+
+export type Rng = () => number;
+
+/** Seeded RNG (mulberry32) so a date always yields the same daily gleam. */
+export const seeded =
+  (seed: number): Rng =>
+  () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+
+export type Strike = { move: Move; hit: boolean; dmg: number; mult: number };
+
+/** Resolves one attack. Does not mutate; caller subtracts `dmg` from the defender's hp. */
+export const strike = (atk: Mon, def: Mon, move: Move, rng: Rng): Strike => {
+  const mult = typeMult(move.element, species(def.sp).element);
+  if (rng() > move.acc) return { move, hit: false, dmg: 0, mult };
+  return {
+    move,
+    hit: true,
+    dmg: damage(atk, def, move, 0.85 + rng() * 0.15),
+    mult,
+  };
+};
+
+/** Wild creatures mostly pick their best move, sometimes a random one so fights aren't scripted. */
+export const foeMove = (foe: Mon, target: Mon, rng: Rng): Move => {
+  const moves = movesFor(foe);
+  if (rng() < 0.25) return moves[Math.floor(rng() * moves.length)]!;
+  return moves.reduce((best, m) =>
+    damage(foe, target, m) * m.acc > damage(foe, target, best) * best.acc
+      ? m
+      : best
+  );
+};
+
+/** Player moves first on a speed tie. */
+export const playerFirst = (me: Mon, foe: Mon) =>
+  stats(species(me.sp), me.level).spd >= stats(species(foe.sp), foe.level).spd;
+
+/** Weaker wild creatures are easier to snare; gleaming ones are twice as slippery. */
+export const catchChance = (foe: Mon): number => {
+  const frac = Math.max(0, foe.hp) / maxHp(foe);
+  const p = 0.2 + 0.7 * (1 - frac);
+  return Math.min(0.9, Math.max(0.05, foe.gleam ? p / 2 : p));
+};
+
+export const xpToNext = (level: number) => level * 10 + 10;
+export const xpReward = (foe: Mon) => foe.level * 8 + 6;
+
+/** Adds xp, levelling up as many times as it covers. Returns the new mon and how many levels it gained. */
+export const gainXp = (
+  m: Mon,
+  amount: number
+): { mon: Mon; gained: number } => {
+  let { level, xp } = m;
+  xp += amount;
+  let gained = 0;
+  while (level < MAX_LEVEL && xp >= xpToNext(level)) {
+    xp -= xpToNext(level);
+    level++;
+    gained++;
+  }
+  if (level >= MAX_LEVEL) xp = 0;
+  return { mon: { ...m, level, xp, hp: maxHp({ sp: m.sp, level }) }, gained };
+};
+
+let uidN = 0;
+export const newUid = () =>
+  `${Date.now().toString(36)}${(uidN++).toString(36)}`;
+
+export const makeMon = (sp: string, level: number, gleam = false): Mon => ({
+  uid: newUid(),
+  sp,
+  level,
+  xp: 0,
+  hp: maxHp({ sp, level }),
+  ...(gleam ? { gleam: true } : {}),
+});
+
+/** A random wild creature near the team's level. */
+export const wildFor = (teamLevel: number, rng: Rng): Mon => {
+  const sp = SPECIES[Math.floor(rng() * SPECIES.length)]!;
+  const level = Math.min(
+    MAX_LEVEL,
+    Math.max(1, Math.round(teamLevel) + Math.floor(rng() * 3) - 1)
+  );
+  return makeMon(sp.id, level);
+};
+
+export const todayUTC = () => new Date().toISOString().slice(0, 10);
+
+const dateSeed = (date: string) =>
+  [...date].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7);
+
+/** The day's gleaming creature: same species for everyone, once per player per day. */
+export const gleamFor = (date: string): string =>
+  SPECIES[Math.floor(seeded(dateSeed(date))() * SPECIES.length)]!.id;
+
+/** The player's saved progress. `mons[0..3]` is the active party; mons[0] leads. */
+export type Save = {
+  v: 1;
+  mons: Mon[];
+  wins: number;
+  dex: string[];
+  gleamDate: string | null;
+};
+
+export const MAX_MONS = 40;
+export const PARTY = 4;
+
+export const teamLevel = (s: Pick<Save, 'mons'>) => {
+  const party = s.mons.slice(0, PARTY);
+  return party.length
+    ? party.reduce((a, m) => a + m.level, 0) / party.length
+    : 1;
+};
+
+const isInt = (v: unknown, lo: number, hi: number): v is number =>
+  Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
+
+/** Trust-boundary check for saves the client sends. Returns a clean copy or null. */
+export const cleanSave = (raw: unknown): Save | null => {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const r = raw as Record<string, unknown>;
+  if (!Array.isArray(r.mons) || r.mons.length < 1 || r.mons.length > MAX_MONS)
+    return null;
+  const mons: Mon[] = [];
+  for (const m of r.mons as Record<string, unknown>[]) {
+    if (typeof m !== 'object' || m === null) return null;
+    if (
+      typeof m.uid !== 'string' ||
+      m.uid.length > 24 ||
+      !isSpecies(m.sp) ||
+      !isInt(m.level, 1, MAX_LEVEL) ||
+      !isInt(m.xp, 0, 10_000)
+    )
+      return null;
+    mons.push({
+      uid: m.uid,
+      sp: m.sp,
+      level: m.level,
+      xp: m.xp,
+      hp: maxHp({ sp: m.sp, level: m.level }),
+      ...(m.gleam === true ? { gleam: true } : {}),
+    });
+  }
+  const dex = Array.isArray(r.dex)
+    ? [...new Set((r.dex as unknown[]).filter(isSpecies))]
+    : [];
+  for (const m of mons) if (!dex.includes(m.sp)) dex.push(m.sp);
+  const gleamDate =
+    typeof r.gleamDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.gleamDate)
+      ? r.gleamDate
+      : null;
+  return {
+    v: 1,
+    mons,
+    wins: isInt(r.wins, 0, 1_000_000) ? r.wins : 0,
+    dex,
+    gleamDate,
+  };
+};
+
+/** Leaderboard score: species discovered first, wins break ties. */
+export const scoreOf = (s: Save) =>
+  s.dex.length * 100_000 + Math.min(s.wins, 99_999);
