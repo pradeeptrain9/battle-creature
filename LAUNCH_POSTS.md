@@ -1,10 +1,17 @@
 # Bramblebound launch posts
 
+## Subreddit setup (r/Bramblebound)
+
+- **Type:** Public. **Topic:** Gaming.
+- **Description (max 500 chars):** Catch, raise and battle bramble creatures right inside Reddit. Tap any Bramblebound post to play. A new gleaming creature appears every day at 00:00 UTC. One catch try per keeper.
+- **Rules:** 1) Be kind. 2) Share teams, catches and strategy. 3) No spoilers in titles for today's gleam. 4) Bug reports welcome, include your device.
+- **Post flair:** Team, Gleam Catch, Strategy, Bug, Suggestion.
+
 Drafts to post from u/SubstantialAd403. Check each subreddit's self-promo rules before posting. Replace `<POST_LINK>` with the link to the live Bramblebound post once the app is approved and installed.
 
 ---
 
-## 1. r/bramblebound_dev (or the game's home subreddit), pinned welcome post
+## 1. r/Bramblebound, pinned welcome post
 
 **Title:** Welcome to Bramblebound: catch, raise and battle bramble creatures right here on Reddit
 
@@ -40,7 +47,7 @@ Hi r/Devvit! I built a turn-based creature battler on Devvit Web (React + Hono +
 - A scheduled job posts a new daily post at 00:00 UTC
 - Saves live in Redis per user, with a leaderboard on a sorted set
 
-Play it here: <POST_LINK>
+Play it here: <POST_LINK> (home: r/Bramblebound)
 
 Feedback on balance and the feed card very welcome!
 
@@ -54,7 +61,7 @@ Feedback on balance and the feed card very welcome!
 
 Catch wild bramble creatures, build a party of four, and win turn-based fights using a five-element type ring. There's a gleaming creature every day with one catch try for everyone. It plays on phone and desktop, and progress saves to your Reddit account.
 
-Play: <POST_LINK>
+Play: <POST_LINK>. New daily post and gleaming creature in r/Bramblebound.
 
 I'd love to hear which starter you picked and how far you got.
 
