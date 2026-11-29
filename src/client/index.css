@@ -929,12 +929,10 @@ h2 {
 .move b {
   font-size: 15px;
 }
-.move span {
+.move > span {
   font-size: 11px;
+  line-height: 1.5;
   color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .move em {
   font-style: normal;

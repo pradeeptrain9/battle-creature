@@ -1,0 +1,184 @@
+<!doctype html>
+<!-- Devpost gallery composer. Copied into dist/client and rendered with headless Chrome against tools/mock-server.ts (see tools/shots.sh). -->
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1500px; height: 1000px; overflow: hidden; }
+  body {
+    background: linear-gradient(135deg, #eef5e2, #d7e9c3);
+    color: #1f2a22;
+    font: 20px/1.45 ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif;
+    display: flex; align-items: center; gap: 64px; padding: 0 80px;
+  }
+  body.dark { background: linear-gradient(135deg, #111811, #1c2a1c); color: #eef2e8; }
+  .copy { flex: 1; max-width: 560px; }
+  .kicker { font-size: 15px; letter-spacing: .16em; text-transform: uppercase; color: #2f7d4a; font-weight: 800; margin-bottom: 14px; }
+  .dark .kicker { color: #5fc27e; }
+  h1 { font-size: 62px; line-height: 1.02; margin: 0 0 22px; letter-spacing: -.03em; font-weight: 900; }
+  p { margin: 0 0 14px; font-size: 22px; opacity: .85; }
+  .ring { display: flex; flex-wrap: nowrap; gap: 5px; align-items: center; margin-top: 20px; font-weight: 800; font-size: 16px; }
+  .ring span { padding: 4px 10px; border-radius: 99px; color: #fff; }
+  .ring i { font-style: normal; opacity: .5; }
+  .phones { display: flex; gap: 32px; align-items: center; }
+  .phone { width: 399px; height: 836px; border-radius: 52px; background: #1b1f1b; padding: 12px; box-shadow: 0 30px 60px rgb(0 0 0 / .2); }
+  .phone iframe { width: 375px; height: 812px; border: 0; border-radius: 40px; display: block; background: #f6f3ea; }
+  .card { width: 420px; border-radius: 18px; overflow: hidden; box-shadow: 0 20px 50px rgb(0 0 0 / .15); background: #fff; }
+  .card .bar { padding: 14px 18px; font-size: 15px; color: #555; border-bottom: 1px solid #eee; }
+  .card .bar b { color: #222; }
+  .card iframe { width: 420px; height: 512px; border: 0; display: block; }
+</style>
+</head>
+<body>
+<div class="copy" id="copy"></div>
+<div class="phones" id="phones"></div>
+<script>
+const shot = new URLSearchParams(location.search).get('shot');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const DARK = ':root{--bg:#121712;--card:#1c231d;--ink:#eef2e8;--muted:#a0ab9c;--line:#2c352c;--accent:#5fc27e;--accent-ink:#0f1a12;--arena-a:#1c2a1c;--arena-b:#243824;--ground:rgb(0 0 0 / .35);color-scheme:dark}';
+const LIGHT = ':root{--bg:#f6f3ea;--card:#fff;--ink:#1f2a22;--muted:#687266;--line:#e2ded2;--accent:#2f7d4a;--accent-ink:#fff;--arena-a:#e9f4dc;--arena-b:#cfe6b8;--ground:rgb(60 90 40 / .18);color-scheme:light}';
+const RING = '<div class="ring"><span style="background:#f2662f">Ember</span><i>›</i><span style="background:#3d9b45">Moss</span><i>›</i><span style="background:#8a8577">Stone</span><i>›</i><span style="background:#2fb3c9">Gust</span><i>›</i><span style="background:#3a6ff0">Brine</span><i>›</i><span style="background:#f2662f">Ember</span></div>';
+
+const COPY = {
+  1: ['Daily creature battler for Reddit', 'Bramblebound', ['Catch, raise and battle bramble creatures right inside a Reddit post.', 'One tap to start. A new gleaming creature every day, the same for everyone.']],
+  2: ['Easy to start', 'Pick a buddy. Fight at once.', ['Three starters, one tap each. Your first wild battle begins right away.', 'Five elements in a ring. Each one hits the next 1.5× harder.'], RING],
+  3: ['Turn-based battles', 'Weaken it. Snare it.', ['Lunges, hit flashes, damage pops and faints are all hand-animated SVG.', 'Lower HP means a better catch. The odds show right on the button.']],
+  4: ['Your team grows', 'Level up a party of four', ['Every win gives XP to the whole party. Big elemental moves unlock at Lv 5.', 'Your collection and Bramblebook follow your Reddit account.']],
+  5: ['Daily content + community', 'One gleam a day', ['Everyone meets the same gleaming creature, with one catch try each. The post counts how many keepers got it.', 'Climb the Top keepers board. Light and dark themes.']],
+};
+
+const SAVE = {
+  v: 1, wins: 23, gleamDate: null,
+  dex: ['cindrel', 'mossup', 'splooch', 'whirlee', 'pebblin', 'glubb', 'thornlet'],
+  mons: [
+    { uid: 'a', sp: 'cindrel', level: 7, xp: 48 }, { uid: 'b', sp: 'whirlee', level: 6, xp: 10 },
+    { uid: 'c', sp: 'glubb', level: 5, xp: 3 }, { uid: 'd', sp: 'thornlet', level: 5, xp: 20 },
+    { uid: 'e', sp: 'pebblin', level: 4, xp: 0 }, { uid: 'f', sp: 'mossup', level: 3, xp: 0 }, { uid: 'g', sp: 'splooch', level: 3, xp: 0 },
+  ],
+};
+
+const phone = (src) => {
+  const wrap = document.createElement('div');
+  wrap.className = 'phone';
+  const f = document.createElement('iframe');
+  f.src = src;
+  wrap.append(f);
+  document.getElementById('phones').append(wrap);
+  return f;
+};
+const ready = async (f, sel, theme = LIGHT) => {
+  for (let i = 0; i < 200; i++) {
+    const d = f.contentDocument;
+    if (d && d.querySelector(sel)) {
+      const s = d.createElement('style');
+      s.textContent = theme + '.overlay,.sheet{animation:none!important}';
+      d.head.append(s);
+      return d;
+    }
+    await sleep(50);
+  }
+  throw new Error('timeout ' + sel);
+};
+const btn = (d, text) => [...d.querySelectorAll('button')].find((b) => b.textContent.includes(text));
+const post = (path, body) => fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) });
+// deterministic dice: hits land, catches succeed, foes pick their best move
+const luck = (f, v = 0.3) => { f.contentWindow.Math.random = () => v; };
+// headless Chrome keeps running timers until its time budget ends; hold() drops pending game timers once freeze() is called so the still shows a mid-action frame
+const hold = (f) => {
+  const w = f.contentWindow;
+  const orig = w.setTimeout.bind(w);
+  w.setTimeout = (fn, ms, ...rest) => orig(() => { if (!w.__frozen) fn(...rest); }, ms);
+};
+const freeze = (f) => {
+  f.contentWindow.__frozen = true;
+  f.contentDocument.getAnimations().forEach((a) => a.pause());
+};
+
+(async () => {
+  const [kicker, title, paras, extra = ''] = COPY[shot];
+  document.getElementById('copy').innerHTML = `<div class="kicker">${kicker}</div><h1>${title}</h1>` + paras.map((p) => `<p>${p}</p>`).join('') + extra;
+  if (shot === '5') document.body.classList.add('dark');
+  await post('/api/reset');
+  if (shot !== '2') await post('/api/save', { save: SAVE });
+
+  if (shot === '1') {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = '<div class="bar"><b>r/Bramblebound</b> · a gleaming Mossup was spotted today</div><iframe src="splash.html"></iframe>';
+    document.getElementById('phones').append(card);
+    await ready(card.querySelector('iframe'), '.splash-row');
+    const g = phone('game.html');
+    const d = await ready(g, '.wander');
+    luck(g);
+    hold(g);
+    btn(d, 'Wander').click();
+    await sleep(900);
+    btn(d, 'Spark Flick').click();
+    await sleep(430);
+    freeze(g);
+  }
+  if (shot === '2') {
+    const a = phone('game.html');
+    await ready(a, '.starters');
+    const b = phone('game.html');
+    const d = await ready(b, '.starters');
+    luck(b);
+    d.querySelectorAll('.starter')[1].click();
+    await sleep(1100);
+  }
+  if (shot === '3') {
+    const a = phone('game.html');
+    const d = await ready(a, '.wander');
+    luck(a, 0.45);
+    hold(a);
+    btn(d, 'Wander').click(); await sleep(900);
+    luck(a, 0.01);
+    btn(d, 'Bonk').click(); await sleep(2600);
+    btn(d, 'Snare').click(); await sleep(300);
+    a.contentWindow.__frozen = true; // the shake timer is set after this, so the snare keeps shaking
+    await sleep(500);
+    a.contentDocument.querySelectorAll('.snare').forEach((el) => el.getAnimations().forEach((x) => { x.pause(); x.currentTime = 120; }));
+    const b = phone('game.html');
+    const d2 = await ready(b, '.wander');
+    luck(b, 0.55);
+    btn(d2, 'Wander').click(); await sleep(900);
+    luck(b, 0.01);
+    btn(d2, 'Snare').click();
+    await ready(b, '.sheet');
+    await sleep(300);
+  }
+  if (shot === '4') {
+    const a = phone('game.html');
+    await ready(a, '.den');
+    const b = phone('game.html');
+    const d = await ready(b, '.wander');
+    luck(b, 0.2);
+    btn(d, 'Wander').click(); await sleep(900);
+    for (let i = 0; i < 12 && !d.querySelector('.sheet'); i++) {
+      btn(d, 'Spark Flick')?.click();
+      await sleep(2400);
+    }
+    await ready(b, '.sheet');
+  }
+  if (shot === '5') {
+    const a = phone('game.html');
+    const d = await ready(a, '.gleam-card', DARK);
+    luck(a);
+    hold(a);
+    d.querySelector('.gleam-card').click();
+    await sleep(900);
+    btn(d, 'Bonk').click();
+    await sleep(430);
+    freeze(a);
+    const b = phone('game.html');
+    const d2 = await ready(b, '.wander', DARK);
+    btn(d2, 'Keepers').click();
+    await sleep(300);
+  }
+  await sleep(500);
+  document.title = 'ready';
+})().catch((e) => { document.title = 'error ' + e.message; });
+</script>
+</body>
+</html>
