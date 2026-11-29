@@ -7,7 +7,7 @@
 - **Rules:** 1) Be kind. 2) Share teams, catches and strategy. 3) No spoilers in titles for today's gleam. 4) Bug reports welcome, include your device.
 - **Post flair:** Team, Gleam Catch, Strategy, Bug, Suggestion.
 
-Drafts to post from u/SubstantialAd403. Check each subreddit's self-promo rules before posting. Replace `<POST_LINK>` with the link to the live Bramblebound post once the app is approved and installed.
+Drafts to post from u/SubstantialAd403. Check each subreddit's self-promo rules before posting. Replace `https://www.reddit.com/r/Bramblebound/comments/1y86f7x/bramblebound_a_gleaming_mossup_was_spotted_today/` with the link to the live Bramblebound post once the app is approved and installed.
 
 ---
 
@@ -47,7 +47,7 @@ Hi r/Devvit! I built a turn-based creature battler on Devvit Web (React + Hono +
 - A scheduled job posts a new daily post at 00:00 UTC
 - Saves live in Redis per user, with a leaderboard on a sorted set
 
-Play it here: <POST_LINK> (home: r/Bramblebound)
+Play it here: https://www.reddit.com/r/Bramblebound/comments/1y86f7x/bramblebound_a_gleaming_mossup_was_spotted_today/ (home: r/Bramblebound)
 
 Feedback on balance and the feed card very welcome!
 
@@ -61,7 +61,7 @@ Feedback on balance and the feed card very welcome!
 
 Catch wild bramble creatures, build a party of four, and win turn-based fights using a five-element type ring. There's a gleaming creature every day with one catch try for everyone. It plays on phone and desktop, and progress saves to your Reddit account.
 
-Play: <POST_LINK>. New daily post and gleaming creature in r/Bramblebound.
+Play: https://www.reddit.com/r/Bramblebound/comments/1y86f7x/bramblebound_a_gleaming_mossup_was_spotted_today/. New daily post and gleaming creature in r/Bramblebound.
 
 I'd love to hear which starter you picked and how far you got.
 
