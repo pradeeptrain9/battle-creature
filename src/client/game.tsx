@@ -45,11 +45,14 @@ const El = ({ el }: { el: MoveElement }) => (
 const Hp = ({ m }: { m: Mon }) => {
   const f = Math.max(0, m.hp) / maxHp(m);
   return (
-    <div className="hp" aria-label={`HP ${m.hp} of ${maxHp(m)}`}>
-      <i
-        style={{ width: `${f * 100}%` }}
-        className={f < 0.25 ? 'low' : f < 0.5 ? 'mid' : ''}
-      />
+    <div className="hp-row" aria-label={`HP ${m.hp} of ${maxHp(m)}`}>
+      <b aria-hidden>HP</b>
+      <div className="hp">
+        <i
+          style={{ width: `${f * 100}%` }}
+          className={f < 0.25 ? 'low' : f < 0.5 ? 'mid' : ''}
+        />
+      </div>
     </div>
   );
 };
@@ -99,7 +102,11 @@ const Battle = ({
     foe: 'enter',
   });
   const [log, setLog] = useState(
-    `${gleam ? 'A gleaming' : 'A wild'} ${nameOf(foe0)} appeared!`
+    `${gleam ? 'A gleaming' : 'A wild'} ${nameOf(foe0)} appeared!` +
+      // first battle of a new player: say what to do without blocking the fight
+      (save.wins === 0 && save.mons.length === 1
+        ? ' Tap a move to attack, or lower its HP and Snare it.'
+        : '')
   );
   const [busy, setBusy] = useState(true);
   const [fx, setFx] = useState<{
@@ -391,7 +398,10 @@ const Battle = ({
             >
               <b>{m.name}</b>
               <span>
-                <El el={m.element} /> {m.power} pow · {Math.round(m.acc * 100)}%
+                <El el={m.element} />{' '}
+                <span className="stat">
+                  Power {m.power} · {Math.round(m.acc * 100)}% hit
+                </span>
                 {mult > 1 && <em className="good"> strong</em>}
                 {mult < 1 && <em className="bad"> weak</em>}
               </span>
@@ -404,7 +414,7 @@ const Battle = ({
           onClick={() => void tryCatch()}
         >
           <b>Snare</b>
-          <span>{Math.round(catchChance(foe) * 100)}% to catch</span>
+          <span>{Math.round(catchChance(foe) * 100)}% catch chance</span>
         </button>
       </div>
       <div className="bench">
@@ -600,6 +610,12 @@ const Camp = ({
                 <p>
                   Wander to meet a wild creature. Fight it, or weaken it and
                   throw a snare: lower HP means a better catch.
+                </p>
+                <p className="meta">
+                  <b>HP</b> is health: at zero a creature faints. <b>Power</b>{' '}
+                  is how hard a move hits, and <b>% hit</b> is the chance it
+                  lands. Collect all {SPECIES.length} creatures to fill your
+                  Bramblebook.
                 </p>
                 <Ring />
                 <p className="meta">

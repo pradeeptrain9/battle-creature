@@ -85,8 +85,23 @@ test('xp levels up across several thresholds and refills hp', () => {
   assert.equal(mon.hp, maxHp(mon));
 });
 
-test('daily gleam is stable per date', () => {
+test('daily gleam is stable per date and keeps already-posted days', () => {
   assert.equal(gleamFor('2026-11-28'), gleamFor('2026-11-28'));
+  assert.equal(gleamFor('2026-11-29'), 'mossup');
+  assert.equal(gleamFor('2026-12-02'), 'pebblin');
+});
+
+test('daily gleam rotates through every species with no back-to-back repeats', () => {
+  const day = (n: number) =>
+    new Date(Date.UTC(2026, 11, 2) + n * 86_400_000).toISOString().slice(0, 10);
+  for (let n = 1; n <= 400; n++)
+    assert.notEqual(gleamFor(day(n)), gleamFor(day(n - 1)), day(n));
+  for (let c = 0; c < 5; c++) {
+    const seen = new Set(
+      Array.from({ length: 10 }, (_, i) => gleamFor(day(1 + c * 10 + i)))
+    );
+    assert.equal(seen.size, 10);
+  }
 });
 
 test('cleanSave rejects bad input and recomputes hp', () => {

@@ -709,6 +709,19 @@ h2 {
   font-weight: 700;
   white-space: nowrap;
 }
+.hp-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hp-row b {
+  font-size: 10px;
+  font-weight: 900;
+  color: var(--muted);
+}
+.hp-row .hp {
+  flex: 1;
+}
 .hp {
   height: 8px;
   border-radius: 9px;
@@ -933,6 +946,9 @@ h2 {
   font-size: 11px;
   line-height: 1.5;
   color: var(--muted);
+}
+.move .stat {
+  white-space: nowrap;
 }
 .move em {
   font-style: normal;

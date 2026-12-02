@@ -353,9 +353,33 @@ export const todayUTC = () => new Date().toISOString().slice(0, 10);
 const dateSeed = (date: string) =>
   [...date].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7);
 
-/** The day's gleaming creature: same species for everyone, once per player per day. */
-export const gleamFor = (date: string): string =>
+// Before the rotation started, the gleam was a raw hash pick; kept so already-posted days stay the same.
+const legacyGleam = (date: string): string =>
   SPECIES[Math.floor(seeded(dateSeed(date))() * SPECIES.length)]!.id;
+
+const ROTATION_START = Date.UTC(2026, 11, 3);
+const DAY_MS = 86_400_000;
+
+/** Species order for one 10-day cycle, shuffled per cycle and never starting with the previous day's gleam. */
+const cycleOrder = (cycle: number): string[] => {
+  const rng = seeded(cycle + 1);
+  const order = SPECIES.map((s) => s.id);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [order[i], order[j]] = [order[j]!, order[i]!];
+  }
+  const prev =
+    cycle === 0 ? legacyGleam('2026-12-02') : cycleOrder(cycle - 1).at(-1);
+  if (order[0] === prev) [order[0], order[1]] = [order[1]!, order[0]!];
+  return order;
+};
+
+/** The day's gleaming creature: same species for everyone, once per player per day. Every species appears once per 10 days, never twice in a row. */
+export const gleamFor = (date: string): string => {
+  const day = Math.floor((Date.parse(date) - ROTATION_START) / DAY_MS);
+  if (day < 0) return legacyGleam(date);
+  return cycleOrder(Math.floor(day / SPECIES.length))[day % SPECIES.length]!;
+};
 
 /** The player's saved progress. `mons[0..3]` is the active party; mons[0] leads. */
 export type Save = {
