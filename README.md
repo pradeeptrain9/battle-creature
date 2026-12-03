@@ -38,7 +38,7 @@ Pick a region at camp before you wander. Each region opens at a keeper level and
 | Elder Thicket | 15 | Grumbo, Thornlet, Whirlee, Glubb, Mossgrove, Briarback, Cragmaw, Bubblemaw, Lanternox | Thicket Ancient (Cragmaw) |
 | Starfall Peak | 20 | **Lumoth, Coralyth, Pyrelisk** (ancient, found only here), Galefeather, Cyclorn, Cragmaw | Starfall Wyrm (Pyrelisk) |
 
-**Bosses.** Every region has a boss: its signature creature, at least 3 levels above your team (and 6 above the region), with **triple HP**. Bosses can't be snared. Beating one **conquers** the region: it's marked ♛ Conquered, you get double battle XP and 200 keeper XP. You can rematch any time.
+**Bosses.** Every region has a boss: its signature creature, at least 3 levels above your team (and 6 above the region), with **triple HP**. Bosses can't be snared. A boss only fights once you've caught **every common creature of its region** (its most common rank: D-ranks in Bramble Hollow, Ember Ridge and Gale Shoals; C-ranks in Elder Thicket; A-ranks in Starfall Peak). Camp shows which ones you still need. Beating one **conquers** the region: it's marked ♛ Conquered, you get double battle XP and 200 keeper XP. You can rematch any time.
 
 Every creature has a **rank** from **D** (most common) to **S** (rarest): D, C, B, A, S. A D-rank shows up about 13 times as often as an S-rank, and higher ranks are harder to snare (catch odds ×1, ×0.9, ×0.8, ×0.65, ×0.5 from D to S). Evolved forms are A or S rank. The **Bramblebook** shows every creature, with silhouettes and region hints for the ones you haven't found.
 

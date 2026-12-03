@@ -4,6 +4,8 @@ import {
   ALL_SPECIES,
   BOSS_HP,
   bossFor,
+  bossKeys,
+  bossMissing,
   EVOLVE_AT,
   RANKS,
   REGIONS,
@@ -216,6 +218,25 @@ test('region bosses: strong, uncatchable, worth keeper xp, and saved', () => {
     cleanSave({ mons: [{ uid: 'a', sp: 'glubb', level: 3, xp: 0 }] })!.bosses,
     []
   );
+});
+
+test('a boss only fights once every common creature of its region is caught', () => {
+  const hollow = REGIONS.find((r) => r.id === 'hollow')!;
+  assert.deepEqual(bossKeys(hollow), [
+    'mossup',
+    'splooch',
+    'pebblin',
+    'puffwing',
+  ]);
+  assert.deepEqual(bossMissing(hollow, ['mossup', 'pebblin']), [
+    'splooch',
+    'puffwing',
+  ]);
+  assert.deepEqual(bossMissing(hollow, bossKeys(hollow)), []);
+  // Elder Thicket has no D-rank creatures, so its C-ranks are the key
+  const thicket = REGIONS.find((r) => r.id === 'thicket')!;
+  assert.deepEqual(bossKeys(thicket), ['thornlet', 'glubb']);
+  for (const r of REGIONS) assert.ok(bossKeys(r).length > 0, r.id);
 });
 
 test('cleanSave rejects bad input and recomputes hp', () => {

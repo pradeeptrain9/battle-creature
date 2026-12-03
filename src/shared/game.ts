@@ -616,6 +616,15 @@ export const makeMon = (sp: string, level: number, gleam = false): Mon => ({
   ...(gleam ? { gleam: true } : {}),
 });
 
+/** Creatures you must catch before a region's boss will fight: every creature of the region's most common rank. */
+export const bossKeys = (where: Region): string[] => {
+  const ranks = where.pool.map(rarityOf);
+  const common = RANKS.filter((r) => ranks.includes(r)).at(-1)!;
+  return where.pool.filter((sp) => rarityOf(sp) === common);
+};
+export const bossMissing = (where: Region, dex: string[]) =>
+  bossKeys(where).filter((sp) => !dex.includes(sp));
+
 /** A region's boss: its signature creature, well above the team's level and the region's, with triple HP. */
 export const bossFor = (where: Region, teamLevel: number): Mon => {
   const level = Math.min(

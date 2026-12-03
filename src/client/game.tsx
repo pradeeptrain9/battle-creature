@@ -7,6 +7,7 @@ import type { GleamResponse, InitResponse } from '../shared/api';
 import {
   ALL_SPECIES,
   bossFor,
+  bossMissing,
   ELEMENT_LABEL,
   EVOLVE_AT,
   EVOLVES,
@@ -594,6 +595,7 @@ const Camp = ({
   const nextRegion = REGIONS.find((r) => r.keeper > kl);
   const won = save.bosses ?? [];
   const here = region(where);
+  const missing = bossMissing(here, save.dex);
   const gleamAt = gleamRegionFor(init.gleam.date);
   const lead = save.mons[0]!;
   const ls = species(lead.sp);
@@ -689,11 +691,37 @@ const Camp = ({
         <button className="btn big wander" onClick={onWander}>
           Wander {here.name}
         </button>
-        <button className="btn boss-btn" onClick={onBoss}>
-          <span>♛ {won.includes(here.id) ? 'Rematch' : 'Boss'}</span>
-          <small>{here.boss.title}</small>
+        <button
+          className="btn boss-btn"
+          onClick={onBoss}
+          disabled={missing.length > 0}
+          aria-label={
+            missing.length
+              ? `Boss locked: catch ${missing.map((sp) => species(sp).name).join(', ')}`
+              : `Challenge the ${here.boss.title}`
+          }
+        >
+          <span>
+            ♛{' '}
+            {missing.length
+              ? 'Locked'
+              : won.includes(here.id)
+                ? 'Rematch'
+                : 'Boss'}
+          </span>
+          <small>
+            {missing.length
+              ? `${missing.length} to catch first`
+              : here.boss.title}
+          </small>
         </button>
       </div>
+      {missing.length > 0 && (
+        <p className="meta small boss-hint">
+          ♛ The {here.boss.title} fights once you&apos;ve caught:{' '}
+          <b>{missing.map((sp) => species(sp).name).join(', ')}</b>
+        </p>
+      )}
 
       <button
         className={`gleam-card ${tried ? 'done' : ''}`}
@@ -771,8 +799,10 @@ const Camp = ({
                 </p>
                 <p className="meta">
                   Every region has a <b>boss</b>: a very strong creature with
-                  triple HP that can&apos;t be snared. Beat it to conquer the
-                  region for a big keeper XP bonus.
+                  triple HP that can&apos;t be snared. It only fights once
+                  you&apos;ve caught every common creature of its region (the
+                  Bramblebook shows which). Beat it to conquer the region for a
+                  big keeper XP bonus.
                 </p>
                 <Ring />
                 <p className="meta">
@@ -956,7 +986,11 @@ const App = () => {
       }}
       onBoss={() => {
         const r = region(where);
-        if (!regionUnlocked(r, keeperLevel(save))) return;
+        if (
+          !regionUnlocked(r, keeperLevel(save)) ||
+          bossMissing(r, save.dex).length
+        )
+          return;
         setFight({
           key: Date.now(),
           foe: bossFor(r, teamLevel(save)),

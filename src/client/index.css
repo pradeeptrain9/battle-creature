@@ -1358,3 +1358,11 @@ h2 {
   text-overflow: ellipsis;
   max-width: 100%;
 }
+.boss-btn:disabled {
+  opacity: 0.6;
+  border-style: dashed;
+}
+.boss-hint {
+  margin: -4px 0 0;
+  text-align: center;
+}
