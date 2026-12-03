@@ -1119,12 +1119,22 @@ h2 {
   border: 1.5px solid currentColor;
   white-space: nowrap;
 }
-.rar-uncommon {
-  color: #2f8fd0;
+.rar-S {
+  color: #c0392b;
+  background: color-mix(in srgb, #ff5a3d 16%, transparent);
 }
-.rar-rare {
+.rar-A {
   color: #b8860b;
   background: color-mix(in srgb, var(--gold) 18%, transparent);
+}
+.rar-B {
+  color: #8e44ad;
+}
+.rar-C {
+  color: #2f8fd0;
+}
+.rar-D {
+  color: var(--muted);
 }
 .regions {
   display: grid;
@@ -1261,11 +1271,17 @@ h2 {
   }
 }
 @media (prefers-color-scheme: dark) {
-  .rar-uncommon {
-    color: #6cc0ff;
+  .rar-S {
+    color: #ff7a66;
   }
-  .rar-rare {
+  .rar-A {
     color: #ffd23d;
+  }
+  .rar-B {
+    color: #c79bff;
+  }
+  .rar-C {
+    color: #6cc0ff;
   }
 }
 @media (prefers-reduced-motion: reduce) {

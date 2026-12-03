@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   ALL_SPECIES,
   EVOLVE_AT,
+  RANKS,
   REGIONS,
   RING,
   STRONG,
@@ -152,19 +153,21 @@ test('regions: every form lives somewhere, wilds come from the pool at region le
     }
 });
 
-test('rarity: rares are met less often and are harder to catch', () => {
+test('rarity: S is met least often and is hardest to catch, D the reverse', () => {
   const pool = ['mossup', 'blazevale'];
   const rng = seeded(7);
   let rare = 0;
-  for (let i = 0; i < 7000; i++)
+  for (let i = 0; i < 8600; i++)
     if (pickFrom(pool, rng) === 'blazevale') rare++;
-  assert.ok(rare > 700 && rare < 1300, String(rare)); // weight 1 of 7 = 1000
-  assert.equal(rarityOf('blazevale'), 'rare');
-  assert.equal(rarityOf('wickit'), 'uncommon');
-  assert.equal(rarityOf('mossup'), 'common');
+  assert.ok(rare > 450 && rare < 750, String(rare)); // weight 0.6 of 8.6 = 600
+  for (const sp of ALL_SPECIES) assert.ok(RANKS.includes(rarityOf(sp.id)));
+  assert.equal(rarityOf('blazevale'), 'S');
+  assert.equal(rarityOf('mossup'), 'D');
   const low = (sp: string) => catchChance({ ...makeMon(sp, 12), hp: 1 });
-  assert.ok(low('blazevale') < low('wickit'));
-  assert.ok(low('wickit') < low('mossup'));
+  assert.ok(low('blazevale') < low('mossgrove')); // S < A
+  assert.ok(low('mossgrove') < low('wickit')); // A < B
+  assert.ok(low('wickit') < low('glubb')); // B < C
+  assert.ok(low('glubb') < low('mossup')); // C < D
 });
 
 test('cleanSave rejects bad input and recomputes hp', () => {

@@ -33,7 +33,7 @@ Pick a region at camp before you wander. Each region unlocks at a team level (th
 | Gale Shoals | Lv 9 | Puffwing, Splooch, Whirlee, Glubb, Wickit, Galefeather, Tidesplash, Cyclorn |
 | Elder Thicket | Lv 14 | Grumbo, Thornlet, Whirlee, Glubb, Mossgrove, Briarback, Cragmaw, Bubblemaw, Lanternox |
 
-Creatures are **common**, **uncommon** or **rare** (all evolved forms are rare). Commons show up six times as often as rares, and rarer creatures are harder to snare (×0.85 uncommon, ×0.65 rare). The **Bramblebook** shows every creature, with silhouettes and region hints for the ones you haven't found.
+Every creature has a **rank** from **D** (most common) to **S** (rarest): D, C, B, A, S. A D-rank shows up about 13 times as often as an S-rank, and higher ranks are harder to snare (catch odds ×1, ×0.9, ×0.8, ×0.65, ×0.5 from D to S). Evolved forms are A or S rank. The **Bramblebook** shows every creature, with silhouettes and region hints for the ones you haven't found.
 
 ### Elements
 
@@ -55,18 +55,18 @@ The **Keepers** board ranks players by species discovered, then by wins.
 
 ## Creatures
 
-| Creature | Element | Rarity | Evolves into (Lv 12) |
+| Creature | Element | Rank | Evolves into (Lv 12) |
 | --- | --- | --- | --- |
-| Cindrel | Ember | Uncommon | Blazevale |
-| Wickit | Ember | Uncommon | Lanternox |
-| Mossup | Moss | Common | Mossgrove |
-| Thornlet | Moss | Uncommon | Briarback |
-| Pebblin | Stone | Common | Bouldrum |
-| Grumbo | Stone | Uncommon | Cragmaw |
-| Puffwing | Gust | Common | Galefeather |
-| Whirlee | Gust | Uncommon | Cyclorn |
-| Splooch | Brine | Common | Tidesplash |
-| Glubb | Brine | Uncommon | Bubblemaw |
+| Cindrel | Ember | C | Blazevale (S) |
+| Wickit | Ember | B | Lanternox (S) |
+| Mossup | Moss | D | Mossgrove (A) |
+| Thornlet | Moss | C | Briarback (A) |
+| Pebblin | Stone | D | Bouldrum (A) |
+| Grumbo | Stone | B | Cragmaw (S) |
+| Puffwing | Gust | D | Galefeather (A) |
+| Whirlee | Gust | B | Cyclorn (S) |
+| Splooch | Brine | D | Tidesplash (A) |
+| Glubb | Brine | C | Bubblemaw (A) |
 
 All creatures, names, art and moves are original to this project.
 

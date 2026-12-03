@@ -52,8 +52,10 @@ const El = ({ el }: { el: MoveElement }) => (
 
 const Rar = ({ sp }: { sp: string }) => {
   const r = rarityOf(sp);
-  return r === 'common' ? null : (
-    <span className={`rar rar-${r}`}>{r === 'rare' ? 'Rare' : 'Uncommon'}</span>
+  return (
+    <span className={`rar rar-${r}`} aria-label={`Rank ${r}`}>
+      {r} rank
+    </span>
   );
 };
 
@@ -686,10 +688,11 @@ const Camp = ({
                 </p>
                 <p className="meta">
                   <b>Regions</b> unlock as your team grows, and each has its own
-                  creatures. <b>Uncommon</b> and <b>Rare</b> ones show up less
-                  often and are harder to snare. At Lv {EVOLVE_AT} every
-                  creature <b>evolves</b> into a stronger form. Each day&apos;s
-                  gleam comes from a random region.
+                  creatures. Each creature has a <b>rank</b> from D (common) to
+                  S (rarest): higher ranks show up less often and are harder to
+                  snare. At Lv {EVOLVE_AT} every creature <b>evolves</b> into a
+                  stronger form. Each day&apos;s gleam comes from a random
+                  region.
                 </p>
                 <Ring />
                 <p className="meta">
@@ -713,11 +716,7 @@ const Camp = ({
                         key={sp.id}
                         className={`book-mon ${seen ? '' : 'unseen'}`}
                       >
-                        <Critter
-                          sp={sp.id}
-                          size={44}
-                          anim="idle"
-                        />
+                        <Critter sp={sp.id} size={44} anim="idle" />
                         <b>{seen ? sp.name : '???'}</b>
                         <Rar sp={sp.id} />
                         <small>

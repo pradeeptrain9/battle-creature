@@ -289,28 +289,47 @@ export const EVOLVED: Species[] = EVOLUTIONS.map(([from, id, name, blurb]) => {
 /** Every collectable form, base then evolved: the Bramblebook. */
 export const ALL_SPECIES: Species[] = [...SPECIES, ...EVOLVED];
 
-export type Rarity = 'common' | 'uncommon' | 'rare';
-const UNCOMMON = new Set([
-  'cindrel',
-  'wickit',
-  'thornlet',
-  'grumbo',
-  'whirlee',
-  'glubb',
-]);
-export const rarityOf = (id: string): Rarity =>
-  EVOLVED_FROM[id] ? 'rare' : UNCOMMON.has(id) ? 'uncommon' : 'common';
-/** Encounter weight: commons show up 6x as often as rares. */
+/** Rarity rank: D is the most common, S the rarest. */
+export type Rarity = 'S' | 'A' | 'B' | 'C' | 'D';
+export const RANKS: Rarity[] = ['S', 'A', 'B', 'C', 'D'];
+const RANK_OF: Record<string, Rarity> = {
+  mossup: 'D',
+  splooch: 'D',
+  pebblin: 'D',
+  puffwing: 'D',
+  cindrel: 'C',
+  thornlet: 'C',
+  glubb: 'C',
+  wickit: 'B',
+  grumbo: 'B',
+  whirlee: 'B',
+  mossgrove: 'A',
+  tidesplash: 'A',
+  bouldrum: 'A',
+  galefeather: 'A',
+  briarback: 'A',
+  bubblemaw: 'A',
+  blazevale: 'S',
+  lanternox: 'S',
+  cragmaw: 'S',
+  cyclorn: 'S',
+};
+export const rarityOf = (id: string): Rarity => RANK_OF[id] ?? 'D';
+/** Encounter weight: a D shows up about 13x as often as an S. */
 export const RARITY_WEIGHT: Record<Rarity, number> = {
-  common: 6,
-  uncommon: 3,
-  rare: 1,
+  S: 0.6,
+  A: 1.5,
+  B: 3,
+  C: 5,
+  D: 8,
 };
 /** Rarer creatures are harder to snare. */
 export const RARITY_CATCH: Record<Rarity, number> = {
-  common: 1,
-  uncommon: 0.85,
-  rare: 0.65,
+  S: 0.5,
+  A: 0.65,
+  B: 0.8,
+  C: 0.9,
+  D: 1,
 };
 
 export type Region = {
