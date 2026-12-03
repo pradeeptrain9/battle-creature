@@ -37,7 +37,7 @@ Creature-collecting battle games are some of the most loved games ever made, but
 Bramblebound is a turn-based creature battler that lives inside a Reddit post.
 
 - **One tap to start.** Pick one of three starters, and your first wild battle begins at once. There's no tutorial wall.
-- **Wander → battle → catch or win.** Tap *Wander the bramble* to meet a wild creature near your team's level. Fight it with your moves, or weaken it and throw a snare. Your catch chance is shown live on the button and rises as its HP falls.
+- **Wander → battle → catch or win.** Pick a region and tap *Wander* to meet a wild creature from that region, near your team's level. Fight it with your moves, or weaken it and throw a snare. Your catch chance is shown live on the button and rises as its HP falls.
 - **A five-element ring.** Ember › Moss › Stone › Gust › Brine › Ember. Each element hits the next 1.5× harder and the previous one 0.67× weaker. Same-element moves get a 1.2× bonus. Every move button labels itself *strong* or *weak* against the current foe, so new players learn the chart just by playing.
 - **Your team grows.** A party of four earns XP from every win, levels up, and unlocks a heavy elemental move at Lv 5. At Lv 12 each creature **evolves** into a stronger form with a new look and a glowing evolution scene. If a creature faints, the next one jumps in, and you can swap any time.
 - **Keeper level, five regions, five ranks.** Your keeper level grows with every win, species and creature. It opens Bramble Hollow, Ember Ridge, Gale Shoals, Elder Thicket and, at keeper Lv 20, Starfall Peak with three ancient creatures found nowhere else. Each region has its own creatures. Every creature has a rank from D (common) to S (rarest); higher ranks show up less often and are harder to snare. The Bramblebook tracks all 23 creatures, with silhouettes and region hints for the ones still missing.
@@ -92,7 +92,7 @@ Bramblebound is a turn-based creature battler that lives inside a Reddit post.
 1. Open the demo post: https://www.reddit.com/r/Bramblebound/comments/1y86f7x/ (or the newest post in r/Bramblebound).
 2. Tap the button on the card, then pick any starter. A battle starts immediately.
 3. Use a move, then try **Snare** once the foe's HP is low. After the battle, tap **Back to camp**.
-4. In camp, tap **Wander the bramble** for another fight, or the gold **gleaming** card for today's one-try rare.
+4. In camp, pick a region and tap **Wander** for another fight, or **♛ Boss** once its common creatures are caught, or the gold **gleaming** card for today's one-try rare.
 5. Reload the post: your team is still there.
 
 ## Video script (under 60 seconds)
