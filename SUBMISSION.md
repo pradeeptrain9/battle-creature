@@ -19,9 +19,10 @@ Catch, raise and battle bramble creatures inside a Reddit post, with one gleamin
 ## Image gallery (upload in this order, 3:2, 1500×1000)
 1. `devpost-images/1.png`: Feed card + battle (also use as the thumbnail)
 2. `devpost-images/2.png`: Pick a starter, fight at once, the element ring
-3. `devpost-images/3.png`: Snare throw + catch
-4. `devpost-images/4.png`: Camp, collection, level up
-5. `devpost-images/5.png`: Daily gleam + Top keepers, dark mode
+3. `devpost-images/3.png`: Snare throw + catch, D–S ranks
+4. `devpost-images/4.png`: Camp with keeper level and regions + evolution
+5. `devpost-images/5.png`: Region boss battle + Bramblebook region tab
+6. `devpost-images/6.png`: Daily gleam + Top keepers, dark mode
 
 ## Built with
 devvit, devvit-web, react, typescript, hono, redis, vite, svg, css

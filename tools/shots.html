@@ -41,20 +41,21 @@ const LIGHT = ':root{--bg:#f6f3ea;--card:#fff;--ink:#1f2a22;--muted:#687266;--li
 const RING = '<div class="ring"><span style="background:#f2662f">Ember</span><i>›</i><span style="background:#3d9b45">Moss</span><i>›</i><span style="background:#8a8577">Stone</span><i>›</i><span style="background:#2fb3c9">Gust</span><i>›</i><span style="background:#3a6ff0">Brine</span><i>›</i><span style="background:#f2662f">Ember</span></div>';
 
 const COPY = {
-  1: ['Daily creature battler for Reddit', 'Bramblebound', ['Catch, raise and battle bramble creatures right inside a Reddit post.', 'One tap to start. A new gleaming creature every day, the same for everyone.']],
+  1: ['Daily creature battler for Reddit', 'Bramblebound', ['Catch, raise and evolve 23 original creatures right inside a Reddit post.', 'One tap to start. A new gleaming creature every day, the same for everyone.']],
   2: ['Easy to start', 'Pick a buddy. Fight at once.', ['Three starters, one tap each. Your first wild battle begins right away.', 'Five elements in a ring. Each one hits the next 1.5× harder.'], RING],
-  3: ['Turn-based battles', 'Weaken it. Snare it.', ['Lunges, hit flashes, damage pops and faints are all hand-animated SVG.', 'Lower HP means a better catch. The odds show right on the button.']],
-  4: ['Your team grows', 'Level up a party of four', ['Every win gives XP to the whole party. Big elemental moves unlock at Lv 5.', 'Your collection and Bramblebook follow your Reddit account.']],
-  5: ['Daily content + community', 'One gleam a day', ['Everyone meets the same gleaming creature, with one catch try each. The post counts how many keepers got it.', 'Climb the Top keepers board. Light and dark themes.']],
+  3: ['Turn-based battles', 'Weaken it. Snare it.', ['Lunges, hit flashes, damage pops and faints are all hand-animated SVG.', 'Lower HP means a better catch. Rarer ranks, from D up to S, are harder to snare.']],
+  4: ['Your team grows', 'Evolve and explore', ['At Lv 12 every creature evolves into a stronger form.', 'Your keeper level opens five regions, each with its own creatures. Starfall Peak hides three ancient ones.']],
+  5: ['Region bosses', 'Conquer every region', ['Catch a region\'s common creatures to wake its boss: triple HP and no snares.', 'The Bramblebook shows who lives where and what you still need.']],
+  6: ['Daily content + community', 'One gleam a day', ['Every day a gleaming creature appears in a random region, the same for everyone, with one catch try each.', 'Climb the Top keepers board. Light and dark themes.']],
 };
 
 const SAVE = {
-  v: 1, wins: 23, gleamDate: null,
-  dex: ['cindrel', 'mossup', 'splooch', 'whirlee', 'pebblin', 'glubb', 'thornlet'],
+  v: 1, wins: 60, gleamDate: null, bosses: ['ridge'],
+  dex: ['cindrel', 'mossup', 'splooch', 'whirlee', 'pebblin', 'glubb', 'thornlet', 'puffwing', 'wickit', 'bouldrum', 'grumbo'],
   mons: [
-    { uid: 'a', sp: 'cindrel', level: 7, xp: 48 }, { uid: 'b', sp: 'whirlee', level: 6, xp: 10 },
-    { uid: 'c', sp: 'glubb', level: 5, xp: 3 }, { uid: 'd', sp: 'thornlet', level: 5, xp: 20 },
-    { uid: 'e', sp: 'pebblin', level: 4, xp: 0 }, { uid: 'f', sp: 'mossup', level: 3, xp: 0 }, { uid: 'g', sp: 'splooch', level: 3, xp: 0 },
+    { uid: 'a', sp: 'cindrel', level: 11, xp: 115 }, { uid: 'b', sp: 'whirlee', level: 10, xp: 10 },
+    { uid: 'c', sp: 'glubb', level: 10, xp: 3 }, { uid: 'd', sp: 'bouldrum', level: 13, xp: 20 },
+    { uid: 'e', sp: 'thornlet', level: 8, xp: 0 }, { uid: 'f', sp: 'puffwing', level: 6, xp: 0 }, { uid: 'g', sp: 'wickit', level: 7, xp: 0 },
   ],
 };
 
@@ -98,14 +99,14 @@ const freeze = (f) => {
 (async () => {
   const [kicker, title, paras, extra = ''] = COPY[shot];
   document.getElementById('copy').innerHTML = `<div class="kicker">${kicker}</div><h1>${title}</h1>` + paras.map((p) => `<p>${p}</p>`).join('') + extra;
-  if (shot === '5') document.body.classList.add('dark');
+  if (shot === '6') document.body.classList.add('dark');
   await post('/api/reset');
   if (shot !== '2') await post('/api/save', { save: SAVE });
 
   if (shot === '1') {
     const card = document.createElement('div');
     card.className = 'card';
-    card.innerHTML = '<div class="bar"><b>r/Bramblebound</b> · a gleaming Mossup was spotted today</div><iframe src="splash.html"></iframe>';
+    card.innerHTML = '<div class="bar"><b>r/Bramblebound</b> · a gleaming Whirlee was spotted today</div><iframe src="splash.html"></iframe>';
     document.getElementById('phones').append(card);
     await ready(card.querySelector('iframe'), '.splash-row');
     const g = phone('game.html');
@@ -156,12 +157,30 @@ const freeze = (f) => {
     luck(b, 0.2);
     btn(d, 'Wander').click(); await sleep(900);
     for (let i = 0; i < 12 && !d.querySelector('.sheet'); i++) {
-      btn(d, 'Spark Flick')?.click();
+      btn(d, 'Kiln Burst')?.click();
       await sleep(2400);
     }
     await ready(b, '.sheet');
+    await sleep(2600); // let the evolution scene finish on the new form
   }
   if (shot === '5') {
+    const a = phone('game.html');
+    const d = await ready(a, '.boss-btn');
+    luck(a);
+    hold(a);
+    d.querySelector('.boss-btn').click();
+    await sleep(900);
+    btn(d, 'Spark Flick').click();
+    await sleep(1430); // the faster boss strikes first; freeze as Cindrel's hit lands
+    freeze(a);
+    const b = phone('game.html');
+    const d2 = await ready(b, '.wander');
+    btn(d2, 'Bramblebook').click();
+    await sleep(200);
+    [...d2.querySelectorAll('.book-tabs button')].find((x) => x.textContent === 'Bramble Hollow').click();
+    await sleep(300);
+  }
+  if (shot === '6') {
     const a = phone('game.html');
     const d = await ready(a, '.gleam-card', DARK);
     luck(a);

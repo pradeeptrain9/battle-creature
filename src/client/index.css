@@ -1404,3 +1404,9 @@ h2 {
   color: #c0392b;
   font-weight: 700;
 }
+.book,
+.book-region,
+.book-tabs {
+  align-self: stretch;
+  width: 100%;
+}
