@@ -105,7 +105,7 @@ const Battle = ({
     `${gleam ? 'A gleaming' : 'A wild'} ${nameOf(foe0)} appeared!` +
       // first battle of a new player: say what to do without blocking the fight
       (save.wins === 0 && save.mons.length === 1
-        ? ' Tap a move to attack, or lower its HP and Snare it.'
+        ? ' Tap a move below to attack. Lower its HP to win, or Snare it for your collection.'
         : '')
   );
   const [busy, setBusy] = useState(true);
