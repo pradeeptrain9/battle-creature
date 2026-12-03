@@ -7,6 +7,7 @@ import type { GleamResponse, InitResponse } from '../shared/api';
 import {
   ALL_SPECIES,
   bossFor,
+  bossKeys,
   bossMissing,
   ELEMENT_LABEL,
   EVOLVE_AT,
@@ -590,6 +591,7 @@ const Camp = ({
   onLead: (uid: string) => void;
 }) => {
   const [modal, setModal] = useState<'help' | 'board' | 'book' | null>(null);
+  const [bookAt, setBookAt] = useState<string>('all');
   const kl = keeperLevel(save);
   const kx = keeperXp(save);
   const nextRegion = REGIONS.find((r) => r.keeper > kl);
@@ -632,8 +634,8 @@ const Camp = ({
         </div>
         <small>
           {nextRegion
-            ? `${nextRegion.name} at Lv ${nextRegion.keeper}`
-            : 'Every region open'}
+            ? `Next: ${nextRegion.name} opens at keeper Lv ${nextRegion.keeper} (${keeperXpFor(nextRegion.keeper) - kx} XP to go)`
+            : `All ${REGIONS.length} regions open`}
         </small>
       </div>
 
@@ -662,9 +664,14 @@ const Camp = ({
         </div>
       </div>
 
+      <div className="section-head">
+        <b>Where to explore</b>
+        <span className="meta small">Tap a region</span>
+      </div>
       <div className="regions" role="radiogroup" aria-label="Region">
         {REGIONS.map((r) => {
           const open = regionUnlocked(r, kl);
+          const found = r.pool.filter((sp) => save.dex.includes(sp)).length;
           return (
             <button
               key={r.id}
@@ -674,13 +681,14 @@ const Camp = ({
               disabled={!open}
               onClick={() => onWhere(r.id)}
             >
-              <b>{r.name}</b>
+              <b>
+                {open ? '' : '🔒 '}
+                {r.name}
+              </b>
               <small>
                 {!open
-                  ? `Unlocks at keeper Lv ${r.keeper}`
-                  : won.includes(r.id)
-                    ? '♛ Conquered'
-                    : r.blurb}
+                  ? `Needs keeper Lv ${r.keeper}`
+                  : `${found}/${r.pool.length} creatures found${won.includes(r.id) ? ' · ♛ Conquered' : ''}`}
               </small>
             </button>
           );
@@ -800,9 +808,9 @@ const Camp = ({
                 <p className="meta">
                   Every region has a <b>boss</b>: a very strong creature with
                   triple HP that can&apos;t be snared. It only fights once
-                  you&apos;ve caught every common creature of its region (the
-                  Bramblebook shows which). Beat it to conquer the region for a
-                  big keeper XP bonus.
+                  you&apos;ve caught every common creature of its region (open
+                  the Bramblebook and tap the region: they&apos;re marked ♛).
+                  Beat it to conquer the region for a big keeper XP bonus.
                 </p>
                 <Ring />
                 <p className="meta">
@@ -815,12 +823,59 @@ const Camp = ({
               <>
                 <h2>Bramblebook</h2>
                 <p className="meta">
-                  {save.dex.length} of {ALL_SPECIES.length} found
+                  {save.dex.length} of {ALL_SPECIES.length} found. Tap a region
+                  to see who lives there.
                 </p>
+                <div className="book-tabs" role="tablist">
+                  {[{ id: 'all', name: 'All' }, ...REGIONS].map((r) => (
+                    <button
+                      key={r.id}
+                      role="tab"
+                      aria-selected={bookAt === r.id}
+                      className={`chip-btn ${bookAt === r.id ? 'on' : ''}`}
+                      onClick={() => setBookAt(r.id)}
+                    >
+                      {r.id !== 'all' && !regionUnlocked(region(r.id), kl)
+                        ? '🔒 '
+                        : ''}
+                      {r.name}
+                    </button>
+                  ))}
+                </div>
+                {bookAt !== 'all' &&
+                  (() => {
+                    const r = region(bookAt);
+                    const open = regionUnlocked(r, kl);
+                    const need = bossMissing(r, save.dex);
+                    return (
+                      <div className={`book-region bg-${r.element}`}>
+                        <b>{r.name}</b>
+                        <span>{r.blurb}</span>
+                        <span>
+                          {open
+                            ? '✅ Open to explore'
+                            : `🔒 Opens at keeper Lv ${r.keeper} (you're Lv ${kl})`}
+                        </span>
+                        <span>
+                          ♛ Boss: {r.boss.title}
+                          {won.includes(r.id)
+                            ? ' · Conquered'
+                            : need.length
+                              ? ` · catch the ♛-marked creatures to unlock`
+                              : ' · ready to fight'}
+                        </span>
+                      </div>
+                    );
+                  })()}
                 <div className="book">
-                  {ALL_SPECIES.map((sp) => {
+                  {(bookAt === 'all'
+                    ? ALL_SPECIES
+                    : region(bookAt).pool.map((id) => species(id))
+                  ).map((sp) => {
                     const seen = save.dex.includes(sp.id);
-                    const at = regionsOf(sp.id);
+                    const key =
+                      bookAt !== 'all' &&
+                      bossKeys(region(bookAt)).includes(sp.id);
                     return (
                       <div
                         key={sp.id}
@@ -829,11 +884,18 @@ const Camp = ({
                         <Critter sp={sp.id} size={44} anim="idle" />
                         <b>{seen ? sp.name : '???'}</b>
                         <Rar sp={sp.id} />
-                        <small>
-                          {at.length
-                            ? at.map((r) => r.name.split(' ')[1]).join(', ')
-                            : ''}
-                        </small>
+                        {key && (
+                          <small className="boss-key">
+                            ♛ {seen ? 'caught' : 'needed for boss'}
+                          </small>
+                        )}
+                        {bookAt === 'all' && (
+                          <small>
+                            {regionsOf(sp.id).map((r) => (
+                              <span key={r.id}>📍 {r.name}</span>
+                            ))}
+                          </small>
+                        )}
                       </div>
                     );
                   })}

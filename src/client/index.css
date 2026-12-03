@@ -1366,3 +1366,41 @@ h2 {
   margin: -4px 0 0;
   text-align: center;
 }
+.book-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.book-tabs .chip-btn {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.chip-btn.on {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+.book-region {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: color-mix(in srgb, var(--tint) 14%, var(--card));
+  font-size: 12px;
+}
+.book-region b {
+  font-size: 14px;
+}
+.book-mon small span {
+  display: block;
+}
+.book-mon .boss-key {
+  color: #c0392b;
+  font-weight: 700;
+}
