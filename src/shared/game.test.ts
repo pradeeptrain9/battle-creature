@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ALL_SPECIES,
+  BOSS_HP,
+  bossFor,
   EVOLVE_AT,
   RANKS,
   REGIONS,
@@ -15,6 +17,9 @@ import {
   gainXp,
   gleamFor,
   gleamRegionFor,
+  keeperLevel,
+  keeperXpFor,
+  regionUnlocked,
   makeMon,
   maxHp,
   movesFor,
@@ -168,6 +173,49 @@ test('rarity: S is met least often and is hardest to catch, D the reverse', () =
   assert.ok(low('mossgrove') < low('wickit')); // A < B
   assert.ok(low('wickit') < low('glubb')); // B < C
   assert.ok(low('glubb') < low('mossup')); // C < D
+});
+
+test('keeper level grows with wins, species and creatures, and unlocks regions', () => {
+  const save = (wins: number, dex: number, mons: number) => ({
+    wins,
+    dex: Array.from({ length: dex }, (_, i) => String(i)),
+    mons: Array.from({ length: mons }, () => makeMon('mossup', 3)),
+  });
+  assert.equal(keeperXpFor(20), 3610);
+  assert.equal(keeperLevel(save(0, 1, 1)), 3); // a brand-new keeper: 65 xp
+  assert.equal(keeperLevel(save(0, 0, 0)), 1);
+  // 3610 xp exactly reaches Lv 20 and opens Starfall Peak
+  const lv20 = save(216, 20, 30); // 2160 + 1000 + 450 = 3610
+  assert.equal(keeperLevel(lv20), 20);
+  assert.equal(keeperLevel(save(215, 20, 30)), 19);
+  const peak = REGIONS.find((r) => r.id === 'starfall')!;
+  assert.ok(regionUnlocked(peak, 20));
+  assert.ok(!regionUnlocked(peak, 19));
+  assert.ok(regionUnlocked(REGIONS[0]!, 1));
+  for (const r of REGIONS) assert.ok(r.keeper >= 1 && r.keeper <= 20);
+});
+
+test('region bosses: strong, uncatchable, worth keeper xp, and saved', () => {
+  for (const r of REGIONS) {
+    const b = bossFor(r, 1);
+    assert.equal(b.sp, r.boss.sp);
+    assert.ok(b.boss);
+    assert.ok(b.level >= r.minLevel + 6);
+    assert.equal(b.hp, maxHp({ sp: b.sp, level: b.level }) * BOSS_HP);
+    assert.equal(catchChance({ ...b, hp: 1 }), 0);
+  }
+  assert.equal(bossFor(REGIONS[0]!, 10).level, 13); // team Lv 10 → boss Lv 13
+  const base = { wins: 0, dex: [], mons: [] };
+  assert.equal(keeperLevel({ ...base, bosses: ['hollow'] }), 5); // 200 xp
+  const s = cleanSave({
+    mons: [{ uid: 'a', sp: 'glubb', level: 3, xp: 0 }],
+    bosses: ['hollow', 'hollow', 'nowhere', 7],
+  })!;
+  assert.deepEqual(s.bosses, ['hollow']);
+  assert.deepEqual(
+    cleanSave({ mons: [{ uid: 'a', sp: 'glubb', level: 3, xp: 0 }] })!.bosses,
+    []
+  );
 });
 
 test('cleanSave rejects bad input and recomputes hp', () => {

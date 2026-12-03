@@ -286,8 +286,33 @@ export const EVOLVED: Species[] = EVOLUTIONS.map(([from, id, name, blurb]) => {
   };
 });
 
-/** Every collectable form, base then evolved: the Bramblebook. */
-export const ALL_SPECIES: Species[] = [...SPECIES, ...EVOLVED];
+/** Ancient creatures live only in Starfall Peak (keeper Lv 20). They don't evolve. Kept out of SPECIES so the pre-region gleam rotation stays the same. */
+export const ANCIENT: Species[] = [
+  {
+    id: 'lumoth',
+    name: 'Lumoth',
+    element: 'gust',
+    base: { hp: 26, atk: 17, def: 13, spd: 20 },
+    blurb: 'Its wings hold the light of stars that have already gone out.',
+  },
+  {
+    id: 'coralyth',
+    name: 'Coralyth',
+    element: 'brine',
+    base: { hp: 30, atk: 16, def: 17, spd: 12 },
+    blurb: 'Grows a new coral branch every hundred years. It has many.',
+  },
+  {
+    id: 'pyrelisk',
+    name: 'Pyrelisk',
+    element: 'ember',
+    base: { hp: 28, atk: 21, def: 15, spd: 17 },
+    blurb: 'Sleeps inside volcanoes to keep warm. Wakes up very cranky.',
+  },
+];
+
+/** Every collectable form, base then evolved then ancient: the Bramblebook. */
+export const ALL_SPECIES: Species[] = [...SPECIES, ...EVOLVED, ...ANCIENT];
 
 /** Rarity rank: D is the most common, S the rarest. */
 export type Rarity = 'S' | 'A' | 'B' | 'C' | 'D';
@@ -313,6 +338,9 @@ const RANK_OF: Record<string, Rarity> = {
   lanternox: 'S',
   cragmaw: 'S',
   cyclorn: 'S',
+  lumoth: 'A',
+  coralyth: 'A',
+  pyrelisk: 'S',
 };
 export const rarityOf = (id: string): Rarity => RANK_OF[id] ?? 'D';
 /** Encounter weight: a D shows up about 13x as often as an S. */
@@ -336,25 +364,33 @@ export type Region = {
   id: string;
   name: string;
   element: Element;
+  /** Keeper level needed to enter. */
+  keeper: number;
+  /** Wild creatures here are never below this level. */
   minLevel: number;
   blurb: string;
   pool: string[];
+  boss: { sp: string; title: string };
 };
 
-/** Regions unlock by team level; each has its own creatures. Every form lives in at least one region. */
+/** Regions unlock by keeper level; each has its own creatures. Every form lives in at least one region. */
 export const REGIONS: Region[] = [
   {
     id: 'hollow',
+    boss: { sp: 'mossgrove', title: 'Hollow Warden' },
     name: 'Bramble Hollow',
     element: 'moss',
+    keeper: 1,
     minLevel: 1,
     blurb: 'Soft moss and sleepy creatures.',
     pool: ['mossup', 'splooch', 'pebblin', 'puffwing', 'cindrel', 'thornlet'],
   },
   {
     id: 'ridge',
+    boss: { sp: 'blazevale', title: 'Ridge Tyrant' },
     name: 'Ember Ridge',
     element: 'ember',
+    keeper: 5,
     minLevel: 5,
     blurb: 'Warm rocks, smoky vents, hot tempers.',
     pool: [
@@ -369,8 +405,10 @@ export const REGIONS: Region[] = [
   },
   {
     id: 'shoals',
+    boss: { sp: 'tidesplash', title: 'Tide Sovereign' },
     name: 'Gale Shoals',
     element: 'gust',
+    keeper: 10,
     minLevel: 9,
     blurb: 'Windy dunes and salty tide pools.',
     pool: [
@@ -386,8 +424,10 @@ export const REGIONS: Region[] = [
   },
   {
     id: 'thicket',
+    boss: { sp: 'cragmaw', title: 'Thicket Ancient' },
     name: 'Elder Thicket',
     element: 'stone',
+    keeper: 15,
     minLevel: 14,
     blurb: 'Ancient roots where evolved creatures roam.',
     pool: [
@@ -402,12 +442,29 @@ export const REGIONS: Region[] = [
       'lanternox',
     ],
   },
+  {
+    id: 'starfall',
+    boss: { sp: 'pyrelisk', title: 'Starfall Wyrm' },
+    name: 'Starfall Peak',
+    element: 'brine',
+    keeper: 20,
+    minLevel: 18,
+    blurb: 'Above the clouds, where ancient creatures sleep.',
+    pool: [
+      'lumoth',
+      'coralyth',
+      'pyrelisk',
+      'galefeather',
+      'cyclorn',
+      'cragmaw',
+    ],
+  },
 ];
 
 export const region = (id: string): Region =>
   REGIONS.find((r) => r.id === id) ?? REGIONS[0]!;
-export const regionUnlocked = (r: Region, tl: number) =>
-  Math.floor(tl) >= r.minLevel;
+/** `kl` is the keeper (player) level. */
+export const regionUnlocked = (r: Region, kl: number) => kl >= r.keeper;
 export const regionsOf = (sp: string) =>
   REGIONS.filter((r) => r.pool.includes(sp));
 
@@ -424,6 +481,7 @@ export type Mon = {
   xp: number;
   hp: number;
   gleam?: boolean;
+  boss?: boolean;
 };
 
 export const stats = (sp: Species, level: number) => ({
@@ -433,8 +491,11 @@ export const stats = (sp: Species, level: number) => ({
   spd: Math.floor(sp.base.spd * (1 + level * 0.1)),
 });
 
-export const maxHp = (m: Pick<Mon, 'sp' | 'level'>) =>
-  stats(species(m.sp), m.level).hp;
+/** Region bosses have this many times the normal HP. */
+export const BOSS_HP = 3;
+
+export const maxHp = (m: Pick<Mon, 'sp' | 'level' | 'boss'>) =>
+  stats(species(m.sp), m.level).hp * (m.boss ? BOSS_HP : 1);
 
 export const movesFor = (m: Pick<Mon, 'sp' | 'level'>): Move[] => {
   const [light, heavy] = ELEMENT_MOVES[species(m.sp).element];
@@ -509,8 +570,9 @@ export const foeMove = (foe: Mon, target: Mon, rng: Rng): Move => {
 export const playerFirst = (me: Mon, foe: Mon) =>
   stats(species(me.sp), me.level).spd >= stats(species(foe.sp), foe.level).spd;
 
-/** Weaker wild creatures are easier to snare; gleaming ones are twice as slippery. */
+/** Weaker wild creatures are easier to snare; gleaming ones are twice as slippery; bosses can't be snared. */
 export const catchChance = (foe: Mon): number => {
+  if (foe.boss) return 0;
   const frac = Math.max(0, foe.hp) / maxHp(foe);
   const p = (0.2 + 0.7 * (1 - frac)) * RARITY_CATCH[rarityOf(foe.sp)];
   return Math.min(0.9, Math.max(0.05, foe.gleam ? p / 2 : p));
@@ -553,6 +615,16 @@ export const makeMon = (sp: string, level: number, gleam = false): Mon => ({
   hp: maxHp({ sp, level }),
   ...(gleam ? { gleam: true } : {}),
 });
+
+/** A region's boss: its signature creature, well above the team's level and the region's, with triple HP. */
+export const bossFor = (where: Region, teamLevel: number): Mon => {
+  const level = Math.min(
+    MAX_LEVEL,
+    Math.max(where.minLevel + 6, Math.round(teamLevel) + 3)
+  );
+  const m = { ...makeMon(where.boss.sp, level), boss: true };
+  return { ...m, hp: maxHp(m) };
+};
 
 /** Weighted pick from a region's pool: commons often, rares seldom. */
 export const pickFrom = (pool: string[], rng: Rng): string => {
@@ -654,6 +726,8 @@ export type Save = {
   wins: number;
   dex: string[];
   gleamDate: string | null;
+  /** Ids of regions whose boss you've beaten. Optional so older saves stay valid. */
+  bosses?: string[];
 };
 
 export const MAX_MONS = 40;
@@ -703,14 +777,40 @@ export const cleanSave = (raw: unknown): Save | null => {
     typeof r.gleamDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.gleamDate)
       ? r.gleamDate
       : null;
+  const bosses = Array.isArray(r.bosses)
+    ? [
+        ...new Set(
+          (r.bosses as unknown[]).filter(
+            (b): b is string =>
+              typeof b === 'string' && REGIONS.some((x) => x.id === b)
+          )
+        ),
+      ]
+    : [];
   return {
     v: 1,
     mons,
     wins: isInt(r.wins, 0, 1_000_000) ? r.wins : 0,
     dex,
     gleamDate,
+    bosses,
   };
 };
+
+/** Keeper (player) XP comes from everything you've done: wins, species found and creatures raised. Derived from the save, so old saves get their level at once. */
+export const keeperXp = (s: Pick<Save, 'wins' | 'dex' | 'mons' | 'bosses'>) =>
+  s.wins * 10 +
+  s.dex.length * 50 +
+  s.mons.length * 15 +
+  (s.bosses?.length ?? 0) * BOSS_KEEPER_XP;
+/** Keeper XP for conquering a region by beating its boss. */
+export const BOSS_KEEPER_XP = 200;
+/** Total keeper XP needed to reach a level: 10·(L-1)², so Lv 20 takes 3610. */
+export const keeperXpFor = (level: number) => 10 * (level - 1) ** 2;
+export const MAX_KEEPER = 99;
+export const keeperLevel = (
+  s: Pick<Save, 'wins' | 'dex' | 'mons' | 'bosses'>
+) => Math.min(MAX_KEEPER, Math.floor(Math.sqrt(keeperXp(s) / 10)) + 1);
 
 /** Leaderboard score: species discovered first, wins break ties. */
 export const scoreOf = (s: Save) =>

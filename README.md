@@ -2,7 +2,7 @@
 
 A creature-collecting battle game that runs inside Reddit posts, built on Devvit Web (React + Hono + Redis).
 
-Explore four regions, meet wild creatures, fight them in quick turn-based battles, or weaken them and throw a snare to catch them. Raise a party of four, evolve them into stronger forms, fill your Bramblebook with all 20 creatures, and come back every day for the **gleaming** creature that everyone in the community hunts together.
+Explore four regions, meet wild creatures, fight them in quick turn-based battles, or weaken them and throw a snare to catch them. Raise a party of four, evolve them into stronger forms, beat each region's boss, fill your Bramblebook with all 23 creatures, and come back every day for the **gleaming** creature that everyone in the community hunts together.
 
 - **Play:** https://www.reddit.com/r/Bramblebound/
 - **App listing:** https://developers.reddit.com/apps/bramblebound
@@ -22,16 +22,23 @@ Explore four regions, meet wild creatures, fight them in quick turn-based battle
 7. **Back at camp**, tap any creature to make it your lead. The first four creatures in your list are your party.
 8. **Evolve.** At **Lv 12** every base creature evolves into a stronger form (1.25× stats, new look).
 
-### Regions and rarity
+### Keeper level
 
-Pick a region at camp before you wander. Each region unlocks at a team level (the average level of your party) and has its own creatures.
+You have your own **keeper level**, shown at the top of camp. Keeper XP comes from everything you do: 10 per win, 50 per species in your Bramblebook, 15 per creature you own and 200 per region conquered. Reaching Lv N takes 10·(N−1)² XP in total, so Lv 20 takes 3,610. Keeper level unlocks regions.
 
-| Region | Unlocks at | Creatures |
-| --- | --- | --- |
-| Bramble Hollow | Lv 1 | Mossup, Splooch, Pebblin, Puffwing, Cindrel, Thornlet |
-| Ember Ridge | Lv 5 | Pebblin, Cindrel, Wickit, Grumbo, Thornlet, Blazevale, Bouldrum |
-| Gale Shoals | Lv 9 | Puffwing, Splooch, Whirlee, Glubb, Wickit, Galefeather, Tidesplash, Cyclorn |
-| Elder Thicket | Lv 14 | Grumbo, Thornlet, Whirlee, Glubb, Mossgrove, Briarback, Cragmaw, Bubblemaw, Lanternox |
+### Regions, bosses and rarity
+
+Pick a region at camp before you wander. Each region opens at a keeper level and has its own creatures.
+
+| Region | Keeper Lv | Creatures | Boss |
+| --- | --- | --- | --- |
+| Bramble Hollow | 1 | Mossup, Splooch, Pebblin, Puffwing, Cindrel, Thornlet | Hollow Warden (Mossgrove) |
+| Ember Ridge | 5 | Pebblin, Cindrel, Wickit, Grumbo, Thornlet, Blazevale, Bouldrum | Ridge Tyrant (Blazevale) |
+| Gale Shoals | 10 | Puffwing, Splooch, Whirlee, Glubb, Wickit, Galefeather, Tidesplash, Cyclorn | Tide Sovereign (Tidesplash) |
+| Elder Thicket | 15 | Grumbo, Thornlet, Whirlee, Glubb, Mossgrove, Briarback, Cragmaw, Bubblemaw, Lanternox | Thicket Ancient (Cragmaw) |
+| Starfall Peak | 20 | **Lumoth, Coralyth, Pyrelisk** (ancient, found only here), Galefeather, Cyclorn, Cragmaw | Starfall Wyrm (Pyrelisk) |
+
+**Bosses.** Every region has a boss: its signature creature, at least 3 levels above your team (and 6 above the region), with **triple HP**. Bosses can't be snared. Beating one **conquers** the region: it's marked ♛ Conquered, you get double battle XP and 200 keeper XP. You can rematch any time.
 
 Every creature has a **rank** from **D** (most common) to **S** (rarest): D, C, B, A, S. A D-rank shows up about 13 times as often as an S-rank, and higher ranks are harder to snare (catch odds ×1, ×0.9, ×0.8, ×0.65, ×0.5 from D to S). Evolved forms are A or S rank. The **Bramblebook** shows every creature, with silhouettes and region hints for the ones you haven't found.
 
@@ -67,6 +74,9 @@ The **Keepers** board ranks players by species discovered, then by wins.
 | Whirlee | Gust | B | Cyclorn (S) |
 | Splooch | Brine | D | Tidesplash (A) |
 | Glubb | Brine | C | Bubblemaw (A) |
+| Lumoth | Gust | A | ancient, doesn't evolve |
+| Coralyth | Brine | A | ancient, doesn't evolve |
+| Pyrelisk | Ember | S | ancient, doesn't evolve |
 
 All creatures, names, art and moves are original to this project.
 

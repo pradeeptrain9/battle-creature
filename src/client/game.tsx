@@ -6,19 +6,25 @@ import { showToast } from '@devvit/web/client';
 import type { GleamResponse, InitResponse } from '../shared/api';
 import {
   ALL_SPECIES,
+  bossFor,
   ELEMENT_LABEL,
   EVOLVE_AT,
   EVOLVES,
   HEAVY_AT,
+  MAX_KEEPER,
   MAX_MONS,
   PARTY,
   REGIONS,
   RING,
+  type Region,
   STARTERS,
   catchChance,
   foeMove,
   gainXp,
   gleamRegionFor,
+  keeperLevel,
+  keeperXp,
+  keeperXpFor,
   makeMon,
   maxHp,
   movesFor,
@@ -96,11 +102,13 @@ const Battle = ({
   save,
   foe0,
   gleam,
+  bossAt,
   onDone,
 }: {
   save: Save;
   foe0: Mon;
   gleam: boolean;
+  bossAt: Region | null;
   onDone: (s: Save, caught: boolean) => void;
 }) => {
   const [view, setView] = useState<BS>(() => ({
@@ -120,7 +128,9 @@ const Battle = ({
     foe: 'enter',
   });
   const [log, setLog] = useState(
-    `${gleam ? 'A gleaming' : 'A wild'} ${nameOf(foe0)} appeared!` +
+    (bossAt
+      ? `The ${bossAt.boss.title}, ${nameOf(foe0)}, blocks the way! Bosses can't be snared.`
+      : `${gleam ? 'A gleaming' : 'A wild'} ${nameOf(foe0)} appeared!`) +
       // first battle of a new player: say what to do without blocking the fight
       (save.wins === 0 && save.mons.length === 1
         ? ' Tap a move below to attack. Lower its HP to win, or Snare it for your collection.'
@@ -147,7 +157,11 @@ const Battle = ({
   }, []);
 
   const label = (side: Side, m: Mon) =>
-    side === 'foe' ? `${gleam ? 'Gleaming' : 'Wild'} ${nameOf(m)}` : nameOf(m);
+    side !== 'foe'
+      ? nameOf(m)
+      : bossAt
+        ? `The ${bossAt.boss.title}`
+        : `${gleam ? 'Gleaming' : 'Wild'} ${nameOf(m)}`;
   const pop = (side: Side, text: string, kind: Pop['kind']) => {
     const p = { id: ++popId, side, text, kind };
     setPops((ps) => [...ps, p]);
@@ -207,7 +221,9 @@ const Battle = ({
     let evo: End['evo'] = null;
     if (kind === 'win' || kind === 'caught') {
       const xp =
-        kind === 'caught' ? Math.floor(xpReward(foe) / 2) : xpReward(foe);
+        kind === 'caught'
+          ? Math.floor(xpReward(foe) / 2)
+          : xpReward(foe) * (bossAt ? 2 : 1);
       lines.push(`+${xp} XP to fighters, half to the rest of the party`);
       mons = mons.map((m, i) => {
         if (i >= PARTY) return m;
@@ -236,15 +252,27 @@ const Battle = ({
     }
     if (kind === 'lost')
       lines.push('Your team limped back to camp and is resting up.');
+    const bosses = save.bosses ?? [];
+    const conquered = kind === 'win' && !!bossAt && !bosses.includes(bossAt.id);
+    if (conquered) lines.unshift(`You conquered ${bossAt.name}!`);
     const next: Save = {
       ...save,
+      bosses: conquered ? [...bosses, bossAt.id] : bosses,
       mons,
       wins: save.wins + (kind === 'win' ? 1 : 0),
       dex: [...dex],
       gleamDate: gleam ? todayUTC() : save.gleamDate,
     };
+    const kl0 = keeperLevel(save);
+    const kl1 = keeperLevel(next);
+    if (kl1 > kl0) {
+      lines.push(`Keeper level up! You're now Lv ${kl1}.`);
+      for (const r of REGIONS)
+        if (r.keeper > kl0 && r.keeper <= kl1)
+          lines.push(`New region open: ${r.name}!`);
+    }
     const title = {
-      win: 'Victory!',
+      win: conquered ? 'Region conquered!' : 'Victory!',
       caught: `${gleam ? 'Gleaming ' : ''}${nameOf(foe)} caught!`,
       lost: 'Your team fainted',
       fled: 'Got away safely',
@@ -359,16 +387,23 @@ const Battle = ({
       <div className={`arena bg-${foeEl}`}>
         <div className="info foe-info">
           <div className="info-top">
-            <b>{gleam ? `✦ ${nameOf(foe)}` : nameOf(foe)}</b>
+            <b>
+              {gleam ? '✦ ' : bossAt ? '♛ ' : ''}
+              {nameOf(foe)}
+            </b>
             <span>Lv {foe.level}</span>
           </div>
           <div className="tags">
             <El el={foeEl} />
-            <Rar sp={foe.sp} />
+            {bossAt ? (
+              <span className="rar rar-boss">Boss</span>
+            ) : (
+              <Rar sp={foe.sp} />
+            )}
           </div>
           <Hp m={foe} />
         </div>
-        <div className="spot foe-spot">
+        <div className={`spot foe-spot ${bossAt ? 'boss-spot' : ''}`}>
           <Critter
             sp={foe.sp}
             anim={anim.foe}
@@ -436,11 +471,15 @@ const Battle = ({
         })}
         <button
           className="move catch"
-          disabled={locked}
+          disabled={locked || !!bossAt}
           onClick={() => void tryCatch()}
         >
           <b>Snare</b>
-          <span>{Math.round(catchChance(foe) * 100)}% catch chance</span>
+          <span>
+            {bossAt
+              ? "Bosses can't be snared"
+              : `${Math.round(catchChance(foe) * 100)}% catch chance`}
+          </span>
         </button>
       </div>
       <div className="bench">
@@ -536,6 +575,7 @@ const Camp = ({
   where,
   onWhere,
   onWander,
+  onBoss,
   onGleam,
   onLead,
 }: {
@@ -544,11 +584,16 @@ const Camp = ({
   where: string;
   onWhere: (id: string) => void;
   onWander: () => void;
+  onBoss: () => void;
   onGleam: () => void;
   onLead: (uid: string) => void;
 }) => {
   const [modal, setModal] = useState<'help' | 'board' | 'book' | null>(null);
-  const tl = teamLevel(save);
+  const kl = keeperLevel(save);
+  const kx = keeperXp(save);
+  const nextRegion = REGIONS.find((r) => r.keeper > kl);
+  const won = save.bosses ?? [];
+  const here = region(where);
   const gleamAt = gleamRegionFor(init.gleam.date);
   const lead = save.mons[0]!;
   const ls = species(lead.sp);
@@ -569,6 +614,25 @@ const Camp = ({
             ?
           </button>
         </div>
+      </div>
+
+      <div
+        className="keeper"
+        aria-label={`Keeper level ${kl}, ${kx} of ${keeperXpFor(kl + 1)} XP`}
+      >
+        <b>Keeper Lv {kl}</b>
+        <div className="xp">
+          <i
+            style={{
+              width: `${kl >= MAX_KEEPER ? 100 : ((kx - keeperXpFor(kl)) / (keeperXpFor(kl + 1) - keeperXpFor(kl))) * 100}%`,
+            }}
+          />
+        </div>
+        <small>
+          {nextRegion
+            ? `${nextRegion.name} at Lv ${nextRegion.keeper}`
+            : 'Every region open'}
+        </small>
       </div>
 
       <div className={`hero bg-${ls.element}`}>
@@ -598,7 +662,7 @@ const Camp = ({
 
       <div className="regions" role="radiogroup" aria-label="Region">
         {REGIONS.map((r) => {
-          const open = regionUnlocked(r, tl);
+          const open = regionUnlocked(r, kl);
           return (
             <button
               key={r.id}
@@ -610,16 +674,26 @@ const Camp = ({
             >
               <b>{r.name}</b>
               <small>
-                {open ? r.blurb : `Unlocks at team Lv ${r.minLevel}`}
+                {!open
+                  ? `Unlocks at keeper Lv ${r.keeper}`
+                  : won.includes(r.id)
+                    ? '♛ Conquered'
+                    : r.blurb}
               </small>
             </button>
           );
         })}
       </div>
 
-      <button className="btn big wander" onClick={onWander}>
-        Wander {region(where).name}
-      </button>
+      <div className="wander-row">
+        <button className="btn big wander" onClick={onWander}>
+          Wander {here.name}
+        </button>
+        <button className="btn boss-btn" onClick={onBoss}>
+          <span>♛ {won.includes(here.id) ? 'Rematch' : 'Boss'}</span>
+          <small>{here.boss.title}</small>
+        </button>
+      </div>
 
       <button
         className={`gleam-card ${tried ? 'done' : ''}`}
@@ -687,12 +761,18 @@ const Camp = ({
                   Bramblebook.
                 </p>
                 <p className="meta">
-                  <b>Regions</b> unlock as your team grows, and each has its own
-                  creatures. Each creature has a <b>rank</b> from D (common) to
-                  S (rarest): higher ranks show up less often and are harder to
-                  snare. At Lv {EVOLVE_AT} every creature <b>evolves</b> into a
-                  stronger form. Each day&apos;s gleam comes from a random
-                  region.
+                  Your <b>keeper level</b> rises with every win, every new
+                  species and every creature you raise. <b>Regions</b> unlock as
+                  it grows, and each has its own creatures. Each creature has a{' '}
+                  <b>rank</b> from D (common) to S (rarest): higher ranks show
+                  up less often and are harder to snare. At Lv {EVOLVE_AT} every
+                  creature <b>evolves</b> into a stronger form. Each day&apos;s
+                  gleam comes from a random region.
+                </p>
+                <p className="meta">
+                  Every region has a <b>boss</b>: a very strong creature with
+                  triple HP that can&apos;t be snared. Beat it to conquer the
+                  region for a big keeper XP bonus.
                 </p>
                 <Ring />
                 <p className="meta">
@@ -760,7 +840,7 @@ const Camp = ({
   );
 };
 
-type Fight = { key: number; foe: Mon; gleam: boolean };
+type Fight = { key: number; foe: Mon; gleam: boolean; boss?: string };
 
 const App = () => {
   const [init, setInit] = useState<InitResponse | null>(null);
@@ -830,6 +910,7 @@ const App = () => {
         save={save}
         foe0={fight.foe}
         gleam={fight.gleam}
+        bossAt={fight.boss ? region(fight.boss) : null}
         onDone={(s, caught) => {
           persist(s);
           setFight(null);
@@ -855,7 +936,9 @@ const App = () => {
       init={init}
       save={save}
       where={
-        regionUnlocked(region(where), teamLevel(save)) ? where : REGIONS[0]!.id
+        regionUnlocked(region(where), keeperLevel(save))
+          ? where
+          : REGIONS[0]!.id
       }
       onWhere={setWhere}
       onWander={() => {
@@ -866,9 +949,19 @@ const App = () => {
           foe: wildFor(
             tl,
             Math.random,
-            regionUnlocked(r, tl) ? r : REGIONS[0]!
+            regionUnlocked(r, keeperLevel(save)) ? r : REGIONS[0]!
           ),
           gleam: false,
+        });
+      }}
+      onBoss={() => {
+        const r = region(where);
+        if (!regionUnlocked(r, keeperLevel(save))) return;
+        setFight({
+          key: Date.now(),
+          foe: bossFor(r, teamLevel(save)),
+          gleam: false,
+          boss: r.id,
         });
       }}
       onGleam={() =>

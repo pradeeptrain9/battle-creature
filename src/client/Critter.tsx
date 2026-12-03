@@ -73,6 +73,24 @@ const LOOKS: Record<string, Look> = {
     accent: '#ff8fb5',
     shape: 'round',
   },
+  lumoth: {
+    body: '#cdb8ff',
+    belly: '#f1eaff',
+    accent: '#7b5cff',
+    shape: 'round',
+  },
+  coralyth: {
+    body: '#ff8a8a',
+    belly: '#ffe0d6',
+    accent: '#ff4f6d',
+    shape: 'drop',
+  },
+  pyrelisk: {
+    body: '#b8322a',
+    belly: '#ffb07a',
+    accent: '#ffb300',
+    shape: 'tall',
+  },
 };
 
 const bodyPath = (shape: Look['shape']) => {
@@ -271,6 +289,81 @@ const features = (sp: string, l: Look): Parts => {
             fill="none"
             stroke={l.belly}
             strokeWidth="1.5"
+          />
+        ),
+      };
+    case 'lumoth':
+      return {
+        back: (
+          <>
+            <path
+              className="f-wing-l"
+              d="M30 56 Q-4 20 4 56 Q8 78 30 66 Z"
+              fill={l.accent}
+              opacity="0.85"
+            />
+            <path
+              className="f-wing-r"
+              d="M70 56 Q104 20 96 56 Q92 78 70 66 Z"
+              fill={l.accent}
+              opacity="0.85"
+            />
+            <g fill="#ffe27a">
+              <circle cx="14" cy="46" r="2.5" />
+              <circle cx="86" cy="46" r="2.5" />
+              <circle cx="18" cy="62" r="1.8" />
+              <circle cx="82" cy="62" r="1.8" />
+            </g>
+          </>
+        ),
+        front: (
+          <path
+            d="M44 38 Q38 22 30 22 M56 38 Q62 22 70 22"
+            stroke={l.accent}
+            strokeWidth="2.5"
+            fill="none"
+            strokeLinecap="round"
+          />
+        ),
+      };
+    case 'coralyth':
+      return {
+        front: (
+          <g
+            stroke={l.accent}
+            strokeWidth="4"
+            fill="none"
+            strokeLinecap="round"
+          >
+            <path d="M50 30 L50 8 M50 18 L42 10 M50 22 L60 12" />
+            <path d="M40 38 L32 24 M36 31 L28 30" />
+            <path d="M60 38 L68 24 M64 31 L72 30" />
+          </g>
+        ),
+      };
+    case 'pyrelisk':
+      return {
+        back: (
+          <>
+            <path d="M68 76 Q92 78 94 58 Q86 66 72 66 Z" fill={l.body} />
+            <path
+              className="f-flame"
+              d="M94 58 Q102 44 92 36 Q94 48 88 52 Z"
+              fill={l.accent}
+            />
+            <g fill={l.accent}>
+              <path d="M34 34 L38 22 L44 32 Z" />
+              <path d="M46 30 L50 16 L54 30 Z" />
+              <path d="M56 32 L62 22 L66 34 Z" />
+            </g>
+          </>
+        ),
+        front: (
+          <path
+            d="M36 62 L40 70 M64 62 L60 70"
+            stroke={l.accent}
+            strokeWidth="2.5"
+            strokeLinecap="round"
           />
         ),
       };
