@@ -200,7 +200,199 @@ export const SPECIES: Species[] = [
 
 export const STARTERS = ['cindrel', 'mossup', 'splooch'];
 
-const BY_ID = new Map(SPECIES.map((s) => [s.id, s]));
+/** Level at which a base creature evolves into its stronger form. */
+export const EVOLVE_AT = 12;
+
+/** Evolved forms: same element, 1.25x base stats. Keyed by the base species they grow from. */
+const EVOLUTIONS: [from: string, id: string, name: string, blurb: string][] = [
+  [
+    'cindrel',
+    'blazevale',
+    'Blazevale',
+    'Its crown of flame flares brighter after every win.',
+  ],
+  [
+    'wickit',
+    'lanternox',
+    'Lanternox',
+    'A lantern on legs. Lights the way, then trips over it.',
+  ],
+  [
+    'mossup',
+    'mossgrove',
+    'Mossgrove',
+    'A walking garden. Birds nest on it uninvited.',
+  ],
+  [
+    'thornlet',
+    'briarback',
+    'Briarback',
+    'Its back is a hedge nobody dares to trim.',
+  ],
+  [
+    'pebblin',
+    'bouldrum',
+    'Bouldrum',
+    'Drums on its own horns to start a rockslide.',
+  ],
+  [
+    'grumbo',
+    'cragmaw',
+    'Cragmaw',
+    'Older than the mountain it naps on, and grumpier.',
+  ],
+  [
+    'puffwing',
+    'galefeather',
+    'Galefeather',
+    'One wingbeat clears the sky of clouds, itself included.',
+  ],
+  ['whirlee', 'cyclorn', 'Cyclorn', 'Spins so fast it hums. Still dizzy.'],
+  [
+    'splooch',
+    'tidesplash',
+    'Tidesplash',
+    'Carries its own little tide wherever it goes.',
+  ],
+  [
+    'glubb',
+    'bubblemaw',
+    'Bubblemaw',
+    'Can trap a whole Wickit in one bubble. Has tried.',
+  ],
+];
+
+export const EVOLVES: Record<string, string> = Object.fromEntries(
+  EVOLUTIONS.map(([from, id]) => [from, id])
+);
+export const EVOLVED_FROM: Record<string, string> = Object.fromEntries(
+  EVOLUTIONS.map(([from, id]) => [id, from])
+);
+
+const up = (n: number) => Math.round(n * 1.25);
+export const EVOLVED: Species[] = EVOLUTIONS.map(([from, id, name, blurb]) => {
+  const b = SPECIES.find((s) => s.id === from)!;
+  return {
+    id,
+    name,
+    element: b.element,
+    base: {
+      hp: up(b.base.hp),
+      atk: up(b.base.atk),
+      def: up(b.base.def),
+      spd: up(b.base.spd),
+    },
+    blurb,
+  };
+});
+
+/** Every collectable form, base then evolved: the Bramblebook. */
+export const ALL_SPECIES: Species[] = [...SPECIES, ...EVOLVED];
+
+export type Rarity = 'common' | 'uncommon' | 'rare';
+const UNCOMMON = new Set([
+  'cindrel',
+  'wickit',
+  'thornlet',
+  'grumbo',
+  'whirlee',
+  'glubb',
+]);
+export const rarityOf = (id: string): Rarity =>
+  EVOLVED_FROM[id] ? 'rare' : UNCOMMON.has(id) ? 'uncommon' : 'common';
+/** Encounter weight: commons show up 6x as often as rares. */
+export const RARITY_WEIGHT: Record<Rarity, number> = {
+  common: 6,
+  uncommon: 3,
+  rare: 1,
+};
+/** Rarer creatures are harder to snare. */
+export const RARITY_CATCH: Record<Rarity, number> = {
+  common: 1,
+  uncommon: 0.85,
+  rare: 0.65,
+};
+
+export type Region = {
+  id: string;
+  name: string;
+  element: Element;
+  minLevel: number;
+  blurb: string;
+  pool: string[];
+};
+
+/** Regions unlock by team level; each has its own creatures. Every form lives in at least one region. */
+export const REGIONS: Region[] = [
+  {
+    id: 'hollow',
+    name: 'Bramble Hollow',
+    element: 'moss',
+    minLevel: 1,
+    blurb: 'Soft moss and sleepy creatures.',
+    pool: ['mossup', 'splooch', 'pebblin', 'puffwing', 'cindrel', 'thornlet'],
+  },
+  {
+    id: 'ridge',
+    name: 'Ember Ridge',
+    element: 'ember',
+    minLevel: 5,
+    blurb: 'Warm rocks, smoky vents, hot tempers.',
+    pool: [
+      'pebblin',
+      'cindrel',
+      'wickit',
+      'grumbo',
+      'thornlet',
+      'blazevale',
+      'bouldrum',
+    ],
+  },
+  {
+    id: 'shoals',
+    name: 'Gale Shoals',
+    element: 'gust',
+    minLevel: 9,
+    blurb: 'Windy dunes and salty tide pools.',
+    pool: [
+      'puffwing',
+      'splooch',
+      'whirlee',
+      'glubb',
+      'wickit',
+      'galefeather',
+      'tidesplash',
+      'cyclorn',
+    ],
+  },
+  {
+    id: 'thicket',
+    name: 'Elder Thicket',
+    element: 'stone',
+    minLevel: 14,
+    blurb: 'Ancient roots where evolved creatures roam.',
+    pool: [
+      'grumbo',
+      'thornlet',
+      'whirlee',
+      'glubb',
+      'mossgrove',
+      'briarback',
+      'cragmaw',
+      'bubblemaw',
+      'lanternox',
+    ],
+  },
+];
+
+export const region = (id: string): Region =>
+  REGIONS.find((r) => r.id === id) ?? REGIONS[0]!;
+export const regionUnlocked = (r: Region, tl: number) =>
+  Math.floor(tl) >= r.minLevel;
+export const regionsOf = (sp: string) =>
+  REGIONS.filter((r) => r.pool.includes(sp));
+
+const BY_ID = new Map(ALL_SPECIES.map((s) => [s.id, s]));
 export const species = (id: string): Species => BY_ID.get(id) ?? SPECIES[0]!;
 export const isSpecies = (id: unknown): id is string =>
   typeof id === 'string' && BY_ID.has(id);
@@ -301,14 +493,18 @@ export const playerFirst = (me: Mon, foe: Mon) =>
 /** Weaker wild creatures are easier to snare; gleaming ones are twice as slippery. */
 export const catchChance = (foe: Mon): number => {
   const frac = Math.max(0, foe.hp) / maxHp(foe);
-  const p = 0.2 + 0.7 * (1 - frac);
+  const p = (0.2 + 0.7 * (1 - frac)) * RARITY_CATCH[rarityOf(foe.sp)];
   return Math.min(0.9, Math.max(0.05, foe.gleam ? p / 2 : p));
 };
 
 export const xpToNext = (level: number) => level * 10 + 10;
 export const xpReward = (foe: Mon) => foe.level * 8 + 6;
 
-/** Adds xp, levelling up as many times as it covers. Returns the new mon and how many levels it gained. */
+/** The form a creature grows into at this level, or undefined if it doesn't evolve (yet). */
+export const evolveOf = (m: Pick<Mon, 'sp' | 'level'>): string | undefined =>
+  m.level >= EVOLVE_AT ? EVOLVES[m.sp] : undefined;
+
+/** Adds xp, levelling up as many times as it covers, and evolves once past EVOLVE_AT. Returns the new mon and how many levels it gained. */
 export const gainXp = (
   m: Mon,
   amount: number
@@ -322,7 +518,8 @@ export const gainXp = (
     gained++;
   }
   if (level >= MAX_LEVEL) xp = 0;
-  return { mon: { ...m, level, xp, hp: maxHp({ sp: m.sp, level }) }, gained };
+  const sp = evolveOf({ sp: m.sp, level }) ?? m.sp;
+  return { mon: { ...m, sp, level, xp, hp: maxHp({ sp, level }) }, gained };
 };
 
 let uidN = 0;
@@ -338,14 +535,29 @@ export const makeMon = (sp: string, level: number, gleam = false): Mon => ({
   ...(gleam ? { gleam: true } : {}),
 });
 
-/** A random wild creature near the team's level. */
-export const wildFor = (teamLevel: number, rng: Rng): Mon => {
-  const sp = SPECIES[Math.floor(rng() * SPECIES.length)]!;
+/** Weighted pick from a region's pool: commons often, rares seldom. */
+export const pickFrom = (pool: string[], rng: Rng): string => {
+  const total = pool.reduce((a, id) => a + RARITY_WEIGHT[rarityOf(id)], 0);
+  let r = rng() * total;
+  for (const id of pool) {
+    r -= RARITY_WEIGHT[rarityOf(id)];
+    if (r < 0) return id;
+  }
+  return pool.at(-1)!;
+};
+
+/** A random wild creature from a region, near the team's level and never below the region's level. */
+export const wildFor = (
+  teamLevel: number,
+  rng: Rng,
+  where = REGIONS[0]!
+): Mon => {
+  const sp = pickFrom(where.pool, rng);
   const level = Math.min(
     MAX_LEVEL,
-    Math.max(1, Math.round(teamLevel) + Math.floor(rng() * 3) - 1)
+    Math.max(where.minLevel, Math.round(teamLevel) + Math.floor(rng() * 3) - 1)
   );
-  return makeMon(sp.id, level);
+  return makeMon(sp, level);
 };
 
 export const todayUTC = () => new Date().toISOString().slice(0, 10);
@@ -374,11 +586,46 @@ const cycleOrder = (cycle: number): string[] => {
   return order;
 };
 
-/** The day's gleaming creature: same species for everyone, once per player per day. Every species appears once per 10 days, never twice in a row. */
-export const gleamFor = (date: string): string => {
+const rotationGleam = (date: string): string => {
   const day = Math.floor((Date.parse(date) - ROTATION_START) / DAY_MS);
   if (day < 0) return legacyGleam(date);
   return cycleOrder(Math.floor(day / SPECIES.length))[day % SPECIES.length]!;
+};
+
+// From Dec 4 2026 the gleam is drawn from a random region's creatures, evolved forms included.
+const REGION_GLEAM_START = Date.UTC(2026, 11, 4);
+const dayBefore = (date: string) =>
+  new Date(Date.parse(date) - DAY_MS).toISOString().slice(0, 10);
+
+const dayIndex = (date: string) =>
+  Math.floor((Date.parse(date) - REGION_GLEAM_START) / DAY_MS);
+const gleamRng = (date: string) => seeded(dayIndex(date) * 7919 + 101);
+
+/** The region today's gleam was spotted in (undefined for days before regions existed). */
+export const gleamRegionFor = (date: string): Region | undefined => {
+  if (dayIndex(date) < 0) return undefined;
+  return REGIONS[Math.floor(gleamRng(date)() * REGIONS.length)]!;
+};
+
+const gleamMemo = new Map<string, string>();
+
+/** The day's gleaming creature: same species for everyone, once per player per day, never one seen in the previous 3 days. */
+export const gleamFor = (date: string): string => {
+  const where = gleamRegionFor(date);
+  if (!where) return rotationGleam(date);
+  const hit = gleamMemo.get(date);
+  if (hit) return hit;
+  const rng = gleamRng(date);
+  rng(); // first draw picked the region
+  const recent: string[] = [];
+  for (let d = dayBefore(date), i = 0; i < 3; i++, d = dayBefore(d))
+    recent.push(gleamFor(d));
+  const start = Math.floor(rng() * where.pool.length);
+  let sp = where.pool[start]!;
+  for (let i = 1; recent.includes(sp) && i < where.pool.length; i++)
+    sp = where.pool[(start + i) % where.pool.length]!;
+  gleamMemo.set(date, sp);
+  return sp;
 };
 
 /** The player's saved progress. `mons[0..3]` is the active party; mons[0] leads. */

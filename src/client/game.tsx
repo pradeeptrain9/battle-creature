@@ -5,21 +5,29 @@ import { createRoot } from 'react-dom/client';
 import { showToast } from '@devvit/web/client';
 import type { GleamResponse, InitResponse } from '../shared/api';
 import {
+  ALL_SPECIES,
   ELEMENT_LABEL,
+  EVOLVE_AT,
+  EVOLVES,
   HEAVY_AT,
   MAX_MONS,
   PARTY,
+  REGIONS,
   RING,
   STARTERS,
-  SPECIES,
   catchChance,
   foeMove,
   gainXp,
+  gleamRegionFor,
   makeMon,
   maxHp,
   movesFor,
   newUid,
   playerFirst,
+  rarityOf,
+  region,
+  regionUnlocked,
+  regionsOf,
   species,
   strike,
   teamLevel,
@@ -41,6 +49,13 @@ const nameOf = (m: Mon) => species(m.sp).name;
 const El = ({ el }: { el: MoveElement }) => (
   <span className={`el el-${el}`}>{ELEMENT_LABEL[el]}</span>
 );
+
+const Rar = ({ sp }: { sp: string }) => {
+  const r = rarityOf(sp);
+  return r === 'common' ? null : (
+    <span className={`rar rar-${r}`}>{r === 'rare' ? 'Rare' : 'Uncommon'}</span>
+  );
+};
 
 const Hp = ({ m }: { m: Mon }) => {
   const f = Math.max(0, m.hp) / maxHp(m);
@@ -69,6 +84,7 @@ type End = {
   title: string;
   lines: string[];
   next: Save;
+  evo: { from: string; to: string } | null;
 };
 type BS = { party: Mon[]; foe: Mon; active: number };
 
@@ -185,6 +201,8 @@ const Battle = ({
     const foe = s.foe;
     const lines: string[] = [];
     let mons = save.mons;
+    const dex = new Set(save.dex);
+    let evo: End['evo'] = null;
     if (kind === 'win' || kind === 'caught') {
       const xp =
         kind === 'caught' ? Math.floor(xpReward(foe) / 2) : xpReward(foe);
@@ -198,6 +216,11 @@ const Battle = ({
         if (gained) lines.push(`${nameOf(m)} grew to Lv ${mon.level}!`);
         if (m.level < HEAVY_AT && mon.level >= HEAVY_AT)
           lines.push(`${nameOf(m)} learned ${movesFor(mon)[2]!.name}!`);
+        if (mon.sp !== m.sp) {
+          lines.push(`${nameOf(m)} evolved into ${nameOf(mon)}!`);
+          evo ??= { from: m.sp, to: mon.sp };
+          dex.add(mon.sp);
+        }
         return mon;
       });
     }
@@ -207,6 +230,7 @@ const Battle = ({
       else lines.push('Your den is full, so it wandered home.');
       if (!save.dex.includes(foe.sp))
         lines.unshift(`New species in your Bramblebook!`);
+      dex.add(foe.sp);
     }
     if (kind === 'lost')
       lines.push('Your team limped back to camp and is resting up.');
@@ -214,10 +238,7 @@ const Battle = ({
       ...save,
       mons,
       wins: save.wins + (kind === 'win' ? 1 : 0),
-      dex:
-        kind === 'caught' && !save.dex.includes(foe.sp)
-          ? [...save.dex, foe.sp]
-          : save.dex,
+      dex: [...dex],
       gleamDate: gleam ? todayUTC() : save.gleamDate,
     };
     const title = {
@@ -226,7 +247,7 @@ const Battle = ({
       lost: 'Your team fainted',
       fled: 'Got away safely',
     }[kind];
-    setEnd({ kind, title, lines, next });
+    setEnd({ kind, title, lines, next, evo });
   };
 
   /** Bring in the next healthy creature, or lose. */
@@ -339,7 +360,10 @@ const Battle = ({
             <b>{gleam ? `✦ ${nameOf(foe)}` : nameOf(foe)}</b>
             <span>Lv {foe.level}</span>
           </div>
-          <El el={foeEl} />
+          <div className="tags">
+            <El el={foeEl} />
+            <Rar sp={foe.sp} />
+          </div>
           <Hp m={foe} />
         </div>
         <div className="spot foe-spot">
@@ -438,8 +462,19 @@ const Battle = ({
       {end && (
         <div className="overlay">
           <div className={`sheet end-${end.kind}`}>
-            {end.kind === 'caught' && (
-              <Critter sp={foe.sp} size={110} gleam={foe.gleam} />
+            {end.evo ? (
+              <div className="evolve" aria-hidden>
+                <div className="evo-old">
+                  <Critter sp={end.evo.from} size={110} />
+                </div>
+                <div className="evo-new">
+                  <Critter sp={end.evo.to} size={110} />
+                </div>
+              </div>
+            ) : (
+              end.kind === 'caught' && (
+                <Critter sp={foe.sp} size={110} gleam={foe.gleam} />
+              )
             )}
             <h2>{end.title}</h2>
             {end.lines.map((l) => (
@@ -496,17 +531,23 @@ const Ring = () => (
 const Camp = ({
   init,
   save,
+  where,
+  onWhere,
   onWander,
   onGleam,
   onLead,
 }: {
   init: InitResponse;
   save: Save;
+  where: string;
+  onWhere: (id: string) => void;
   onWander: () => void;
   onGleam: () => void;
   onLead: (uid: string) => void;
 }) => {
-  const [modal, setModal] = useState<'help' | 'board' | null>(null);
+  const [modal, setModal] = useState<'help' | 'board' | 'book' | null>(null);
+  const tl = teamLevel(save);
+  const gleamAt = gleamRegionFor(init.gleam.date);
   const lead = save.mons[0]!;
   const ls = species(lead.sp);
   const tried = save.gleamDate === init.gleam.date;
@@ -545,11 +586,37 @@ const Camp = ({
             />
           </div>
           <p className="blurb">{ls.blurb}</p>
+          {EVOLVES[lead.sp] && (
+            <p className="blurb">
+              <b>Evolves at Lv {EVOLVE_AT}</b>
+            </p>
+          )}
         </div>
       </div>
 
+      <div className="regions" role="radiogroup" aria-label="Region">
+        {REGIONS.map((r) => {
+          const open = regionUnlocked(r, tl);
+          return (
+            <button
+              key={r.id}
+              role="radio"
+              aria-checked={r.id === where}
+              className={`region bg-${r.element} ${r.id === where ? 'on' : ''}`}
+              disabled={!open}
+              onClick={() => onWhere(r.id)}
+            >
+              <b>{r.name}</b>
+              <small>
+                {open ? r.blurb : `Unlocks at team Lv ${r.minLevel}`}
+              </small>
+            </button>
+          );
+        })}
+      </div>
+
       <button className="btn big wander" onClick={onWander}>
-        Wander the bramble
+        Wander {region(where).name}
       </button>
 
       <button
@@ -562,7 +629,7 @@ const Camp = ({
           <b>
             {tried
               ? "You tracked today's gleam"
-              : `A gleaming ${species(init.gleam.sp).name} was spotted`}
+              : `A gleaming ${species(init.gleam.sp).name} was spotted${gleamAt ? ` in ${gleamAt.name}` : ''}`}
           </b>
           <small>
             {init.gleam.caughtBy}{' '}
@@ -574,9 +641,9 @@ const Camp = ({
 
       <div className="section-head">
         <b>Your creatures</b>
-        <span className="meta">
-          Bramblebook {save.dex.length}/{SPECIES.length} · {save.wins} wins
-        </span>
+        <button className="chip-btn" onClick={() => setModal('book')}>
+          Bramblebook {save.dex.length}/{ALL_SPECIES.length} · {save.wins} wins
+        </button>
       </div>
       <div className="den">
         {save.mons.map((m, i) => (
@@ -614,8 +681,15 @@ const Camp = ({
                 <p className="meta">
                   <b>HP</b> is health: at zero a creature faints. <b>Power</b>{' '}
                   is how hard a move hits, and <b>% hit</b> is the chance it
-                  lands. Collect all {SPECIES.length} creatures to fill your
+                  lands. Collect all {ALL_SPECIES.length} creatures to fill your
                   Bramblebook.
+                </p>
+                <p className="meta">
+                  <b>Regions</b> unlock as your team grows, and each has its own
+                  creatures. <b>Uncommon</b> and <b>Rare</b> ones show up less
+                  often and are harder to snare. At Lv {EVOLVE_AT} every
+                  creature <b>evolves</b> into a stronger form. Each day&apos;s
+                  gleam comes from a random region.
                 </p>
                 <Ring />
                 <p className="meta">
@@ -623,6 +697,38 @@ const Camp = ({
                   before (0.67×). Moves of a creature’s own element hit 1.2×
                   harder. Big moves unlock at Lv {HEAVY_AT}.
                 </p>
+              </>
+            ) : modal === 'book' ? (
+              <>
+                <h2>Bramblebook</h2>
+                <p className="meta">
+                  {save.dex.length} of {ALL_SPECIES.length} found
+                </p>
+                <div className="book">
+                  {ALL_SPECIES.map((sp) => {
+                    const seen = save.dex.includes(sp.id);
+                    const at = regionsOf(sp.id);
+                    return (
+                      <div
+                        key={sp.id}
+                        className={`book-mon ${seen ? '' : 'unseen'}`}
+                      >
+                        <Critter
+                          sp={sp.id}
+                          size={44}
+                          anim="idle"
+                        />
+                        <b>{seen ? sp.name : '???'}</b>
+                        <Rar sp={sp.id} />
+                        <small>
+                          {at.length
+                            ? at.map((r) => r.name.split(' ')[1]).join(', ')
+                            : ''}
+                        </small>
+                      </div>
+                    );
+                  })}
+                </div>
               </>
             ) : (
               <>
@@ -661,6 +767,7 @@ const App = () => {
   const [init, setInit] = useState<InitResponse | null>(null);
   const [save, setSave] = useState<Save | null>(null);
   const [fight, setFight] = useState<Fight | null>(null);
+  const [where, setWhere] = useState(REGIONS[0]!.id);
   const [err, setErr] = useState(false);
 
   useEffect(() => {
@@ -748,13 +855,23 @@ const App = () => {
     <Camp
       init={init}
       save={save}
-      onWander={() =>
+      where={
+        regionUnlocked(region(where), teamLevel(save)) ? where : REGIONS[0]!.id
+      }
+      onWhere={setWhere}
+      onWander={() => {
+        const tl = teamLevel(save);
+        const r = region(where);
         setFight({
           key: Date.now(),
-          foe: wildFor(teamLevel(save), Math.random),
+          foe: wildFor(
+            tl,
+            Math.random,
+            regionUnlocked(r, tl) ? r : REGIONS[0]!
+          ),
           gleam: false,
-        })
-      }
+        });
+      }}
       onGleam={() =>
         setFight({
           key: Date.now(),

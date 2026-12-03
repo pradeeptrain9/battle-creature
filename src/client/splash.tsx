@@ -4,7 +4,7 @@ import { requestExpandedMode } from '@devvit/web/client';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { InitResponse } from '../shared/api';
-import { gleamFor, species, todayUTC } from '../shared/game';
+import { gleamFor, gleamRegionFor, species, todayUTC } from '../shared/game';
 import { Critter } from './Critter';
 
 export const Splash = () => {
@@ -17,6 +17,7 @@ export const Splash = () => {
   }, []);
   const gleam = init?.gleam.sp ?? gleamFor(todayUTC());
   const lead = init?.save?.mons[0];
+  const where = gleamRegionFor(init?.gleam.date ?? todayUTC());
 
   return (
     <div className="screen splash center">
@@ -27,8 +28,9 @@ export const Splash = () => {
         <Critter sp="cindrel" size={74} flip />
       </div>
       <p className="sub center-text">
-        A <b>gleaming {species(gleam).name}</b> was spotted today. Catch, raise
-        and battle bramble creatures.
+        A <b>gleaming {species(gleam).name}</b> was spotted{' '}
+        {where ? `in ${where.name}` : 'today'}. Catch, raise, evolve and battle
+        bramble creatures.
       </p>
       <button
         className="btn big"

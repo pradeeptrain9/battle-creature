@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  ALL_SPECIES,
+  EVOLVE_AT,
+  REGIONS,
   RING,
   STRONG,
   WEAK,
@@ -10,10 +13,17 @@ import {
   damage,
   gainXp,
   gleamFor,
+  gleamRegionFor,
   makeMon,
   maxHp,
   movesFor,
+  pickFrom,
+  rarityOf,
+  seeded,
+  species,
+  stats,
   typeMult,
+  wildFor,
   xpToNext,
 } from './game.ts';
 
@@ -91,17 +101,70 @@ test('daily gleam is stable per date and keeps already-posted days', () => {
   assert.equal(gleamFor('2026-12-02'), 'pebblin');
 });
 
-test('daily gleam rotates through every species with no back-to-back repeats', () => {
+test('daily gleam rotates through every species before regions start', () => {
   const day = (n: number) =>
     new Date(Date.UTC(2026, 11, 2) + n * 86_400_000).toISOString().slice(0, 10);
-  for (let n = 1; n <= 400; n++)
-    assert.notEqual(gleamFor(day(n)), gleamFor(day(n - 1)), day(n));
-  for (let c = 0; c < 5; c++) {
-    const seen = new Set(
-      Array.from({ length: 10 }, (_, i) => gleamFor(day(1 + c * 10 + i)))
-    );
-    assert.equal(seen.size, 10);
+  assert.equal(gleamFor('2026-12-03'), 'whirlee');
+  assert.equal(gleamRegionFor('2026-12-03'), undefined);
+  assert.notEqual(gleamFor(day(1)), gleamFor(day(0)));
+});
+
+test('region gleams: from that region, no repeat within 3 days, every form shows up', () => {
+  const day = (n: number) =>
+    new Date(Date.UTC(2026, 11, 4) + n * 86_400_000).toISOString().slice(0, 10);
+  const seen = new Set<string>();
+  for (let n = 0; n < 400; n++) {
+    const sp = gleamFor(day(n));
+    const where = gleamRegionFor(day(n))!;
+    assert.ok(where.pool.includes(sp), day(n));
+    for (let k = 1; k <= 3 && n - k >= -1; k++)
+      assert.notEqual(sp, gleamFor(day(n - k)), day(n));
+    seen.add(sp);
   }
+  assert.equal(seen.size, ALL_SPECIES.length);
+});
+
+test('creatures evolve at EVOLVE_AT into a stronger form, once', () => {
+  const m = makeMon('cindrel', EVOLVE_AT - 1);
+  const { mon } = gainXp(m, xpToNext(EVOLVE_AT - 1));
+  assert.equal(mon.level, EVOLVE_AT);
+  assert.equal(mon.sp, 'blazevale');
+  assert.equal(species('blazevale').element, 'ember');
+  assert.ok(
+    stats(species('blazevale'), 12).atk > stats(species('cindrel'), 12).atk
+  );
+  assert.equal(mon.hp, maxHp(mon));
+  assert.equal(gainXp(mon, 500).mon.sp, 'blazevale');
+  assert.equal(gainXp(makeMon('mossup', 3), 5).mon.sp, 'mossup');
+  // a creature already past the level evolves on its next xp gain
+  assert.equal(gainXp(makeMon('glubb', 20), 0).mon.sp, 'bubblemaw');
+});
+
+test('regions: every form lives somewhere, wilds come from the pool at region level', () => {
+  const found = new Set(REGIONS.flatMap((r) => r.pool));
+  for (const s of ALL_SPECIES) assert.ok(found.has(s.id), s.id);
+  const rng = seeded(42);
+  for (const r of REGIONS)
+    for (let i = 0; i < 50; i++) {
+      const w = wildFor(1, rng, r);
+      assert.ok(r.pool.includes(w.sp));
+      assert.ok(w.level >= r.minLevel);
+    }
+});
+
+test('rarity: rares are met less often and are harder to catch', () => {
+  const pool = ['mossup', 'blazevale'];
+  const rng = seeded(7);
+  let rare = 0;
+  for (let i = 0; i < 7000; i++)
+    if (pickFrom(pool, rng) === 'blazevale') rare++;
+  assert.ok(rare > 700 && rare < 1300, String(rare)); // weight 1 of 7 = 1000
+  assert.equal(rarityOf('blazevale'), 'rare');
+  assert.equal(rarityOf('wickit'), 'uncommon');
+  assert.equal(rarityOf('mossup'), 'common');
+  const low = (sp: string) => catchChance({ ...makeMon(sp, 12), hp: 1 });
+  assert.ok(low('blazevale') < low('wickit'));
+  assert.ok(low('wickit') < low('mossup'));
 });
 
 test('cleanSave rejects bad input and recomputes hp', () => {
@@ -122,4 +185,7 @@ test('cleanSave rejects bad input and recomputes hp', () => {
   })!;
   assert.equal(s.mons[0]!.hp, maxHp({ sp: 'glubb', level: 3 }));
   assert.deepEqual(s.dex, ['wickit', 'glubb']);
+  assert.ok(
+    cleanSave({ mons: [{ uid: 'b', sp: 'cragmaw', level: 15, xp: 0 }] })
+  );
 });

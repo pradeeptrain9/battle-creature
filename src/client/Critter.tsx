@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { EVOLVED_FROM } from '../shared/game';
 
 /** Animation state the battle drives; CSS in index.css does the motion. */
 export type Anim =
@@ -90,10 +91,7 @@ const bodyPath = (shape: Look['shape']) => {
 };
 
 /** Behind-the-body and on-top features that make each species read at a glance. */
-const features = (
-  sp: string,
-  l: Look
-): { back?: ReactNode; front?: ReactNode } => {
+const features = (sp: string, l: Look): Parts => {
   switch (sp) {
     case 'cindrel':
       return {
@@ -281,6 +279,194 @@ const features = (
   }
 };
 
+type Parts = { back?: ReactNode; front?: ReactNode };
+
+/** Evolved forms reuse their base drawing with deeper colours and extra parts on top. */
+const EVO: Record<string, { look: Partial<Look>; extra: (l: Look) => Parts }> =
+  {
+    blazevale: {
+      look: { body: '#e8501f', accent: '#ffb300' },
+      extra: (l) => ({
+        front: (
+          <g className="f-flame" fill={l.accent}>
+            <path d="M38 38 Q34 26 40 18 Q42 28 46 30 Z" />
+            <path d="M50 36 Q44 20 50 8 Q56 20 54 36 Z" />
+            <path d="M62 38 Q66 26 60 18 Q58 28 54 30 Z" />
+          </g>
+        ),
+      }),
+    },
+    lanternox: {
+      look: { body: '#e8cf9f', accent: '#ff6a1a' },
+      extra: () => ({
+        back: (
+          <path
+            d="M30 30 Q50 -2 70 30"
+            stroke="#4a3b2a"
+            strokeWidth="3"
+            fill="none"
+          />
+        ),
+        front: (
+          <path
+            d="M26 60 L18 66 M74 60 L82 66"
+            stroke="#4a3b2a"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+        ),
+      }),
+    },
+    mossgrove: {
+      look: { body: '#3f9e45', accent: '#1f6b2a' },
+      extra: () => ({
+        front: (
+          <g className="f-sway">
+            {[0, 72, 144, 216, 288].map((r) => (
+              <ellipse
+                key={r}
+                cx="50"
+                cy="14"
+                rx="4"
+                ry="7"
+                fill="#ff8fb5"
+                transform={`rotate(${r} 50 20)`}
+              />
+            ))}
+            <circle cx="50" cy="20" r="3.5" fill="#ffd23d" />
+          </g>
+        ),
+        back: (
+          <>
+            <path d="M20 60 Q4 52 8 40 Q18 48 22 56 Z" fill="#8ad66a" />
+            <path d="M80 60 Q96 52 92 40 Q82 48 78 56 Z" fill="#8ad66a" />
+          </>
+        ),
+      }),
+    },
+    briarback: {
+      look: { body: '#2f7f52', accent: '#164d32' },
+      extra: () => ({
+        back: (
+          <g fill="#164d32">
+            {[16, 30, 44, 58, 72].map((x) => (
+              <path key={x} d={`M${x} 46 L${x + 6} 18 L${x + 12} 46 Z`} />
+            ))}
+          </g>
+        ),
+        front: (
+          <g fill="#e2364a">
+            <circle cx="27" cy="44" r="3" />
+            <circle cx="51" cy="40" r="3" />
+            <circle cx="75" cy="44" r="3" />
+          </g>
+        ),
+      }),
+    },
+    bouldrum: {
+      look: { body: '#7d8494', accent: '#4f5563' },
+      extra: (l) => ({
+        back: (
+          <>
+            <path d="M28 44 L16 18 L38 38 Z" fill={l.accent} />
+            <path d="M72 44 L84 18 L62 38 Z" fill={l.accent} />
+          </>
+        ),
+      }),
+    },
+    cragmaw: {
+      look: { body: '#6f5f50', accent: '#463b32' },
+      extra: (l) => ({
+        back: (
+          <path
+            d="M20 50 L30 26 L40 42 L50 18 L60 42 L70 26 L80 50 Z"
+            fill={l.accent}
+          />
+        ),
+        front: (
+          <path
+            d="M42 78 L44 70 L46 78 M58 78 L56 70 L54 78"
+            fill="#f4ecd8"
+            stroke="#f4ecd8"
+            strokeWidth="1.5"
+          />
+        ),
+      }),
+    },
+    galefeather: {
+      look: { body: '#c9d9ff', accent: '#5f8cff' },
+      extra: (l) => ({
+        back: (
+          <>
+            <path
+              className="f-wing-l"
+              d="M28 52 Q0 24 2 50 Q10 60 28 60 Z"
+              fill={l.accent}
+            />
+            <path
+              className="f-wing-r"
+              d="M72 52 Q100 24 98 50 Q90 60 72 60 Z"
+              fill={l.accent}
+            />
+          </>
+        ),
+        front: <path d="M44 36 Q46 20 54 16 Q52 26 56 34 Z" fill={l.accent} />,
+      }),
+    },
+    cyclorn: {
+      look: { body: '#6fd3cf', accent: '#1f938d' },
+      extra: (l) => ({
+        back: (
+          <ellipse
+            cx="50"
+            cy="64"
+            rx="44"
+            ry="10"
+            fill="none"
+            stroke={l.accent}
+            strokeWidth="2.5"
+            strokeDasharray="6 5"
+          />
+        ),
+        front: (
+          <g className="f-spin">
+            <path
+              d="M50 26 Q36 16 42 8 Q48 4 52 10"
+              stroke={l.accent}
+              strokeWidth="3.5"
+              fill="none"
+              strokeLinecap="round"
+            />
+          </g>
+        ),
+      }),
+    },
+    tidesplash: {
+      look: { body: '#2f86f0', accent: '#1452b0' },
+      extra: () => ({
+        front: (
+          <path
+            d="M30 40 Q40 22 50 30 Q56 14 70 24 Q64 26 64 34 Q56 28 50 38 Q42 30 30 40 Z"
+            fill="#e8f6ff"
+          />
+        ),
+      }),
+    },
+    bubblemaw: {
+      look: { body: '#3f5fe8', accent: '#ff6fa0' },
+      extra: (l) => ({
+        back: <path d="M34 40 Q40 10 50 22 Q60 6 66 40 Z" fill={l.accent} />,
+        front: (
+          <g fill="none" stroke="#dbe4ff" strokeWidth="1.5">
+            <circle className="f-bubble" cx="14" cy="48" r="5" />
+            <circle className="f-bubble" cx="86" cy="42" r="4" />
+            <circle cx="20" cy="34" r="3" />
+          </g>
+        ),
+      }),
+    },
+  };
+
 /** One creature, drawn in SVG. Faces right by default; `flip` faces it left (wild side). */
 export const Critter = ({
   sp,
@@ -295,8 +481,11 @@ export const Critter = ({
   flip?: boolean;
   gleam?: boolean | undefined;
 }) => {
-  const l = LOOKS[sp] ?? LOOKS.cindrel!;
-  const f = features(sp, l);
+  const base = EVOLVED_FROM[sp] ?? sp;
+  const evo = EVO[sp];
+  const l = { ...(LOOKS[base] ?? LOOKS.cindrel!), ...evo?.look };
+  const f = features(base, l);
+  const x = evo?.extra(l) ?? {};
   const eyeY = l.shape === 'tall' ? 54 : 60;
   return (
     <div
@@ -306,6 +495,7 @@ export const Critter = ({
       <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden>
         <ellipse className="c-shadow" cx="50" cy="92" rx="26" ry="4.5" />
         <g className="c-body">
+          {x.back}
           {f.back}
           <path
             d={bodyPath(l.shape)}
@@ -315,6 +505,7 @@ export const Critter = ({
           />
           <ellipse cx="54" cy="74" rx="17" ry="10" fill={l.belly} />
           {f.front}
+          {x.front}
           <g className="c-eyes">
             <ellipse cx="43" cy={eyeY} rx="4.2" ry="5.2" fill="#1d1a24" />
             <ellipse cx="61" cy={eyeY} rx="4.2" ry="5.2" fill="#1d1a24" />

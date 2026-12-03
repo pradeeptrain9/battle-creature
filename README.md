@@ -2,7 +2,7 @@
 
 A creature-collecting battle game that runs inside Reddit posts, built on Devvit Web (React + Hono + Redis).
 
-Wander the bramble, meet wild creatures, fight them in quick turn-based battles, or weaken them and throw a snare to catch them. Raise a party of four, fill your Bramblebook with all 10 species, and come back every day for the **gleaming** creature that everyone in the community hunts together.
+Explore four regions, meet wild creatures, fight them in quick turn-based battles, or weaken them and throw a snare to catch them. Raise a party of four, evolve them into stronger forms, fill your Bramblebook with all 20 creatures, and come back every day for the **gleaming** creature that everyone in the community hunts together.
 
 - **Play:** https://www.reddit.com/r/Bramblebound/
 - **App listing:** https://developers.reddit.com/apps/bramblebound
@@ -20,6 +20,20 @@ Wander the bramble, meet wild creatures, fight them in quick turn-based battles,
 5. **Swap or run.** Tap a creature on your bench to swap it in (this uses your turn), or **Run** to leave the fight. If your active creature faints, the next healthy one jumps in.
 6. **Win to grow.** Winning gives XP to everyone who fought and half XP to the rest of your party. Catching gives half XP. Your team is fully healed after each battle.
 7. **Back at camp**, tap any creature to make it your lead. The first four creatures in your list are your party.
+8. **Evolve.** At **Lv 12** every base creature evolves into a stronger form (1.25× stats, new look).
+
+### Regions and rarity
+
+Pick a region at camp before you wander. Each region unlocks at a team level (the average level of your party) and has its own creatures.
+
+| Region | Unlocks at | Creatures |
+| --- | --- | --- |
+| Bramble Hollow | Lv 1 | Mossup, Splooch, Pebblin, Puffwing, Cindrel, Thornlet |
+| Ember Ridge | Lv 5 | Pebblin, Cindrel, Wickit, Grumbo, Thornlet, Blazevale, Bouldrum |
+| Gale Shoals | Lv 9 | Puffwing, Splooch, Whirlee, Glubb, Wickit, Galefeather, Tidesplash, Cyclorn |
+| Elder Thicket | Lv 14 | Grumbo, Thornlet, Whirlee, Glubb, Mossgrove, Briarback, Cragmaw, Bubblemaw, Lanternox |
+
+Creatures are **common**, **uncommon** or **rare** (all evolved forms are rare). Commons show up six times as often as rares, and rarer creatures are harder to snare (×0.85 uncommon, ×0.65 rare). The **Bramblebook** shows every creature, with silhouettes and region hints for the ones you haven't found.
 
 ### Elements
 
@@ -33,7 +47,7 @@ Five elements in a ring. Each one beats the next:
 
 ### Daily gleam
 
-Every day at 00:00 UTC a new post appears, and one **gleaming** creature is spotted. It is the same species for everyone that day. It is two levels above your team and twice as hard to snare, and **you only get one try**. The post shows how many keepers caught it today.
+Every day at 00:00 UTC a new post appears, and one **gleaming** creature is spotted in a random region (evolved forms included). It is the same species for everyone that day, and never one from the previous three days. It is two levels above your team and twice as hard to snare, and **you only get one try**. The post shows how many keepers caught it today.
 
 ### Top keepers
 
@@ -41,18 +55,18 @@ The **Keepers** board ranks players by species discovered, then by wins.
 
 ## Creatures
 
-| Creature | Element | Notes |
-| --- | --- | --- |
-| Cindrel | Ember | Fast fox-like starter with a tail that never goes out |
-| Wickit | Ember | A wandering candle that hits hard |
-| Mossup | Moss | Sturdy sprout starter |
-| Thornlet | Moss | Prickly and tough |
-| Pebblin | Stone | High defence |
-| Grumbo | Stone | Biggest HP, slowest |
-| Puffwing | Gust | Fastest creature |
-| Whirlee | Gust | Quick and sharp |
-| Splooch | Brine | Balanced droplet starter |
-| Glubb | Brine | Bulky bubble-blower |
+| Creature | Element | Rarity | Evolves into (Lv 12) |
+| --- | --- | --- | --- |
+| Cindrel | Ember | Uncommon | Blazevale |
+| Wickit | Ember | Uncommon | Lanternox |
+| Mossup | Moss | Common | Mossgrove |
+| Thornlet | Moss | Uncommon | Briarback |
+| Pebblin | Stone | Common | Bouldrum |
+| Grumbo | Stone | Uncommon | Cragmaw |
+| Puffwing | Gust | Common | Galefeather |
+| Whirlee | Gust | Uncommon | Cyclorn |
+| Splooch | Brine | Common | Tidesplash |
+| Glubb | Brine | Uncommon | Bubblemaw |
 
 All creatures, names, art and moves are original to this project.
 
@@ -65,7 +79,7 @@ All creatures, names, art and moves are original to this project.
 
 ## Project layout
 
-- `src/shared/game.ts`: rules and battle math (elements, species, moves, damage, catch chance, XP, daily gleam, save validation)
+- `src/shared/game.ts`: rules and battle math (elements, species, evolution, regions, rarity, moves, damage, catch chance, XP, daily gleam, save validation)
 - `src/shared/game.test.ts`: unit tests for the battle math and type chart
 - `src/client/Critter.tsx`: the creature drawings, animated with CSS (idle bob, blink, flame flicker, wing flap, lunge, hit flash, faint, capture)
 - `src/client/game.tsx`: starter, camp and battle screens
