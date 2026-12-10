@@ -42,6 +42,22 @@ Pick a region at camp before you wander. Each region opens at a keeper level and
 
 Every creature has a **rank** from **D** (most common) to **S** (rarest): D, C, B, A, S. A D-rank shows up about 13 times as often as an S-rank, and higher ranks are harder to snare (catch odds ×1, ×0.9, ×0.8, ×0.65, ×0.5 from D to S). Evolved forms are A or S rank. The **Bramblebook** shows every creature, with silhouettes and region hints for the ones you haven't found.
 
+### Status effects
+
+Heavy moves (Lv 5) have a 30% chance to leave an effect on the target for 3 rounds. A creature can only carry one effect at a time.
+
+| Move element | Effect | What it does |
+| --- | --- | --- |
+| Ember | 🔥 Burned | loses 1/12 of its max HP each round |
+| Moss | 🌿 Rooted | always moves last |
+| Stone | 🪨 Cracked | takes 1.33× damage |
+| Gust | 🌪 Dizzy | its moves hit 30% less often |
+| Brine | 🌊 Soaked | deals 0.75× damage |
+
+### Creature details
+
+Tap any creature, in your den or in the Bramblebook, to open its details: element, rank, stats (live at its level if you own it), every move with its power, accuracy, effect and unlock level, what it's strong and weak against, its evolution, where it lives and whether it's a region boss. Creatures you haven't found stay a silhouette with only their element, rank and home regions. From your own creature's details you can make it your lead.
+
 ### Elements
 
 Five elements in a ring. Each one beats the next:

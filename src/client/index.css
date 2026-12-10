@@ -1410,3 +1410,101 @@ h2 {
   align-self: stretch;
   width: 100%;
 }
+.st {
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+  border-color: var(--line);
+  background: var(--card);
+}
+/* ---------- creature details ---------- */
+.creature-sheet {
+  text-align: left;
+  align-items: stretch;
+  max-height: 88vh;
+  overflow-y: auto;
+}
+.creature-sheet > .unseen svg,
+.creature-sheet > div:first-child {
+  align-self: center;
+}
+.creature-sheet .unseen svg {
+  filter: brightness(0);
+  opacity: 0.22;
+}
+.creature-sheet h2 {
+  text-align: center;
+}
+.creature-sheet h3 {
+  margin: 10px 0 4px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.tags.center {
+  justify-content: center;
+}
+.statbars {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.statbar {
+  display: grid;
+  grid-template-columns: 64px 1fr 32px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.statbar b {
+  text-align: right;
+}
+.movelist,
+.facts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+.movelist li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line);
+}
+.movelist li .meta {
+  flex-basis: 100%;
+  font-size: 11px;
+}
+.movelist li.locked {
+  opacity: 0.55;
+}
+.sheet-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.sheet-actions .btn {
+  flex: 1;
+}
+.btn.ghost {
+  background: transparent;
+  color: var(--ink);
+  border: 1.5px solid var(--line);
+}
+button.book-mon {
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.creature-sheet > * {
+  flex-shrink: 0;
+}

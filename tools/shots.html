@@ -46,6 +46,8 @@ const COPY = {
   3: ['Turn-based battles', 'Weaken it. Snare it.', ['Lunges, hit flashes, damage pops and faints are all hand-animated SVG.', 'Lower HP means a better catch. Rarer ranks, from D up to S, are harder to snare.']],
   4: ['Your team grows', 'Evolve and explore', ['At Lv 12 every creature evolves into a stronger form.', 'Your keeper level opens five regions, each with its own creatures. Starfall Peak hides three ancient ones.']],
   5: ['Region bosses', 'Conquer every region', ['Catch a region\'s common creatures to wake its boss: triple HP and no snares.', 'The Bramblebook shows who lives where and what you still need.']],
+  7: ['Status effects', 'Burn, root, crack', ['Big moves can leave an effect for three rounds.', 'Tap any creature to see its stats, moves and where it lives.']],
+  8: ['Creature details', 'Know your creatures', ['Unfound creatures stay a mystery until you catch one.', 'Owned ones show live stats, XP and the moves they know.']],
   6: ['Daily content + community', 'One gleam a day', ['Every day a gleaming creature appears in a random region, the same for everyone, with one catch try each.', 'Climb the Top keepers board. Light and dark themes.']],
 };
 
@@ -193,6 +195,31 @@ const freeze = (f) => {
     const b = phone('game.html');
     const d2 = await ready(b, '.wander', DARK);
     btn(d2, 'Keepers').click();
+    await sleep(300);
+  }
+  if (shot === '7') {
+    const a = phone('game.html');
+    const d = await ready(a, '.wander');
+    luck(a, 0.01);
+    hold(a);
+    btn(d, 'Wander').click(); await sleep(900);
+    btn(d, 'Kiln Burst').click();
+    await sleep(1350);
+    freeze(a);
+    const b = phone('game.html');
+    const d2 = await ready(b, '.den');
+    d2.querySelector('.den-mon').click();
+    await sleep(300);
+  }
+  if (shot === '8') {
+    const a = phone('game.html');
+    const d = await ready(a, '.wander');
+    btn(d, 'Bramblebook').click(); await sleep(200);
+    [...d.querySelectorAll('.book .book-mon')].find((x) => x.textContent.includes('???')).click();
+    await sleep(300);
+    const b = phone('game.html');
+    const d2 = await ready(b, '.den');
+    d2.querySelectorAll('.den-mon')[3].click();
     await sleep(300);
   }
   await sleep(500);

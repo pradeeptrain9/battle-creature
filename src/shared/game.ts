@@ -482,7 +482,41 @@ export type Mon = {
   hp: number;
   gleam?: boolean;
   boss?: boolean;
+  /** Battle-only condition from a heavy move; never saved. */
+  status?: { kind: StatusKind; turns: number };
 };
+
+/** Heavy elemental moves can leave one of these for a few turns. */
+export type StatusKind = 'burn' | 'root' | 'crack' | 'dizzy' | 'soak';
+export const STATUS_OF: Record<Element, StatusKind> = {
+  ember: 'burn',
+  moss: 'root',
+  stone: 'crack',
+  gust: 'dizzy',
+  brine: 'soak',
+};
+export const STATUS_INFO: Record<
+  StatusKind,
+  { label: string; icon: string; what: string }
+> = {
+  burn: {
+    label: 'Burned',
+    icon: '🔥',
+    what: 'loses 1/12 of its HP each round',
+  },
+  root: { label: 'Rooted', icon: '🌿', what: 'always moves last' },
+  crack: { label: 'Cracked', icon: '🪨', what: 'takes 1.33x damage' },
+  dizzy: { label: 'Dizzy', icon: '🌪', what: 'its moves hit 30% less often' },
+  soak: { label: 'Soaked', icon: '🌊', what: 'deals 0.75x damage' },
+};
+export const STATUS_CHANCE = 0.3;
+export const STATUS_TURNS = 3;
+
+/** The status a move can cause: heavy elemental moves only. */
+export const moveStatus = (move: Move): StatusKind | undefined =>
+  move.element !== 'plain' && move.power >= 80
+    ? STATUS_OF[move.element]
+    : undefined;
 
 export const stats = (sp: Species, level: number) => ({
   hp: Math.floor(sp.base.hp * (1 + level * 0.15)) + 10,
@@ -511,8 +545,8 @@ export const SAME_BONUS = 1.2;
 
 /** Damage before the hit roll. `roll` is the 0.85–1 random spread; pass 1 for the max. */
 export const damage = (
-  atk: Pick<Mon, 'sp' | 'level'>,
-  def: Pick<Mon, 'sp' | 'level'>,
+  atk: Pick<Mon, 'sp' | 'level' | 'status'>,
+  def: Pick<Mon, 'sp' | 'level' | 'status'>,
   move: Move,
   roll = 1
 ): number => {
@@ -523,9 +557,12 @@ export const damage = (
   const raw =
     (((2 * atk.level) / 5 + 2) * move.power * (sa.atk / sd.def)) / 25 + 2;
   const same = move.element === a.element ? SAME_BONUS : 1;
+  const fx =
+    (atk.status?.kind === 'soak' ? 0.75 : 1) *
+    (def.status?.kind === 'crack' ? 1.33 : 1);
   return Math.max(
     1,
-    Math.floor(raw * same * typeMult(move.element, d.element) * roll)
+    Math.floor(raw * same * fx * typeMult(move.element, d.element) * roll)
   );
 };
 
@@ -541,17 +578,40 @@ export const seeded =
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 
-export type Strike = { move: Move; hit: boolean; dmg: number; mult: number };
+export type Strike = {
+  move: Move;
+  hit: boolean;
+  dmg: number;
+  mult: number;
+  effect?: StatusKind;
+};
 
-/** Resolves one attack. Does not mutate; caller subtracts `dmg` from the defender's hp. */
+/** Resolves one attack. Does not mutate; caller subtracts `dmg` and applies `effect` to the defender. */
 export const strike = (atk: Mon, def: Mon, move: Move, rng: Rng): Strike => {
   const mult = typeMult(move.element, species(def.sp).element);
-  if (rng() > move.acc) return { move, hit: false, dmg: 0, mult };
+  const acc = move.acc * (atk.status?.kind === 'dizzy' ? 0.7 : 1);
+  if (rng() > acc) return { move, hit: false, dmg: 0, mult };
+  const dmg = damage(atk, def, move, 0.85 + rng() * 0.15);
+  const cause = moveStatus(move);
+  return cause && !def.status && rng() < STATUS_CHANCE
+    ? { move, hit: true, dmg, mult, effect: cause }
+    : { move, hit: true, dmg, mult };
+};
+
+/** End-of-round status upkeep: burn damage, then one turn less. Returns the updated mon and the burn damage. */
+export const tickStatus = (m: Mon): { mon: Mon; dmg: number } => {
+  if (!m.status) return { mon: m, dmg: 0 };
+  const dmg =
+    m.status.kind === 'burn' ? Math.max(1, Math.floor(maxHp(m) / 12)) : 0;
+  const { status, ...rest } = m;
+  const left = status.turns - 1;
   return {
-    move,
-    hit: true,
-    dmg: damage(atk, def, move, 0.85 + rng() * 0.15),
-    mult,
+    mon: {
+      ...rest,
+      hp: Math.max(0, m.hp - dmg),
+      ...(left > 0 ? { status: { kind: status.kind, turns: left } } : {}),
+    },
+    dmg,
   };
 };
 
@@ -566,9 +626,15 @@ export const foeMove = (foe: Mon, target: Mon, rng: Rng): Move => {
   );
 };
 
-/** Player moves first on a speed tie. */
-export const playerFirst = (me: Mon, foe: Mon) =>
-  stats(species(me.sp), me.level).spd >= stats(species(foe.sp), foe.level).spd;
+/** Player moves first on a speed tie; a rooted creature always moves last. */
+export const playerFirst = (me: Mon, foe: Mon) => {
+  const meRoot = me.status?.kind === 'root';
+  const foeRoot = foe.status?.kind === 'root';
+  if (meRoot !== foeRoot) return foeRoot;
+  return (
+    stats(species(me.sp), me.level).spd >= stats(species(foe.sp), foe.level).spd
+  );
+};
 
 /** Weaker wild creatures are easier to snare; gleaming ones are twice as slippery; bosses can't be snared. */
 export const catchChance = (foe: Mon): number => {

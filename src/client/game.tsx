@@ -12,8 +12,12 @@ import {
   ELEMENT_LABEL,
   EVOLVE_AT,
   EVOLVES,
+  EVOLVED_FROM,
   HEAVY_AT,
   MAX_KEEPER,
+  STATUS_CHANCE,
+  STATUS_INFO,
+  STATUS_TURNS,
   MAX_MONS,
   PARTY,
   REGIONS,
@@ -29,7 +33,11 @@ import {
   keeperXpFor,
   makeMon,
   maxHp,
+  stats,
+  MAX_LEVEL,
   movesFor,
+  moveStatus,
+  tickStatus,
   newUid,
   playerFirst,
   rarityOf,
@@ -66,6 +74,17 @@ const Rar = ({ sp }: { sp: string }) => {
     </span>
   );
 };
+
+const St = ({ m }: { m: Mon }) =>
+  m.status ? (
+    <span
+      className={`rar st st-${m.status.kind}`}
+      title={STATUS_INFO[m.status.kind].what}
+    >
+      {STATUS_INFO[m.status.kind].icon} {STATUS_INFO[m.status.kind].label}{' '}
+      {m.status.turns}
+    </span>
+  ) : null;
 
 const Hp = ({ m }: { m: Mon }) => {
   const f = Math.max(0, m.hp) / maxHp(m);
@@ -125,6 +144,7 @@ const Battle = ({
     setView(next);
   };
   const fought = useRef(new Set([save.mons[0]!.uid]));
+  const over = useRef(false);
   const [anim, setAnim] = useState<Record<Side, Anim>>({
     me: 'enter',
     foe: 'enter',
@@ -187,13 +207,19 @@ const Battle = ({
     } else {
       setFx({ id: ++popId, side: to, el: move.element });
       setOne(to, 'hit');
-      const hp = Math.max(0, d.hp - r.dmg);
+      const hit: Mon = {
+        ...d,
+        hp: Math.max(0, d.hp - r.dmg),
+        ...(r.effect
+          ? { status: { kind: r.effect, turns: STATUS_TURNS } }
+          : {}),
+      };
       commit(
         to === 'foe'
-          ? { ...s, foe: { ...s.foe, hp } }
+          ? { ...s, foe: hit }
           : {
               ...s,
-              party: s.party.map((m, i) => (i === s.active ? { ...m, hp } : m)),
+              party: s.party.map((m, i) => (i === s.active ? hit : m)),
             }
       );
       pop(to, `-${r.dmg}`, r.mult > 1 ? 'super' : r.mult < 1 ? 'weak' : 'dmg');
@@ -207,7 +233,16 @@ const Battle = ({
     setAnim({ me: 'idle', foe: 'idle' });
     const now =
       to === 'foe' ? S.current.foe : S.current.party[S.current.active]!;
-    if (now.hp > 0) return false;
+    if (now.hp > 0) {
+      if (r.effect) {
+        const st = STATUS_INFO[r.effect];
+        setLog(
+          `${st.icon} ${label(to, now)} is ${st.label.toLowerCase()}: it ${st.what}.`
+        );
+        await sleep(900);
+      }
+      return false;
+    }
     setOne(to, 'faint');
     setLog(`${label(to, now)} fainted!`);
     await sleep(900);
@@ -215,6 +250,7 @@ const Battle = ({
   };
 
   const finish = (kind: End['kind']) => {
+    over.current = true;
     const s = S.current;
     const foe = s.foe;
     const lines: string[] = [];
@@ -295,6 +331,40 @@ const Battle = ({
     setOne('me', 'idle');
   };
 
+  /** End of a round: burn damage and status countdown for both creatures on the field. */
+  const endRound = async () => {
+    for (const side of ['me', 'foe'] as const) {
+      if (over.current) return;
+      const s = S.current;
+      const m = side === 'foe' ? s.foe : s.party[s.active]!;
+      if (!m.status || m.hp <= 0) continue;
+      const { mon, dmg } = tickStatus(m);
+      commit(
+        side === 'foe'
+          ? { ...s, foe: mon }
+          : { ...s, party: s.party.map((x, i) => (i === s.active ? mon : x)) }
+      );
+      if (dmg) {
+        pop(side, `-${dmg}`, 'dmg');
+        setLog(`🔥 ${label(side, m)} is hurt by its burn!`);
+        setOne(side, 'hit');
+        await sleep(650);
+        setOne(side, 'idle');
+      } else if (!mon.status) {
+        setLog(
+          `${label(side, m)} is no longer ${STATUS_INFO[m.status.kind].label.toLowerCase()}.`
+        );
+        await sleep(600);
+      }
+      if (mon.hp > 0) continue;
+      setOne(side, 'faint');
+      setLog(`${label(side, mon)} fainted!`);
+      await sleep(900);
+      if (side === 'foe') return finish('win');
+      return meFainted();
+    }
+  };
+
   const foeTurn = async () => {
     const s = S.current;
     if (await hitStep('foe', foeMove(s.foe, s.party[s.active]!, Math.random)))
@@ -330,6 +400,7 @@ const Battle = ({
           return meFainted();
         }
       }
+      await endRound();
     });
 
   const tryCatch = () =>
@@ -355,6 +426,7 @@ const Battle = ({
       setSnare('');
       setOne('foe', 'idle');
       await foeTurn();
+      await endRound();
     });
 
   const swap = (i: number) =>
@@ -368,6 +440,7 @@ const Battle = ({
       await sleep(600);
       setOne('me', 'idle');
       await foeTurn();
+      await endRound();
     });
 
   const run = () =>
@@ -402,6 +475,7 @@ const Battle = ({
             ) : (
               <Rar sp={foe.sp} />
             )}
+            <St m={foe} />
           </div>
           <Hp m={foe} />
         </div>
@@ -423,7 +497,10 @@ const Battle = ({
             <b>{nameOf(me)}</b>
             <span>Lv {me.level}</span>
           </div>
-          <El el={meEl} />
+          <div className="tags">
+            <El el={meEl} />
+            <St m={me} />
+          </div>
           <Hp m={me} />
           <div className="hp-num">
             {me.hp}/{maxHp(me)}
@@ -452,6 +529,7 @@ const Battle = ({
       <div className="actions">
         {movesFor(me).map((m) => {
           const mult = typeMult(m.element, foeEl);
+          const eff = moveStatus(m);
           return (
             <button
               key={m.id}
@@ -467,6 +545,12 @@ const Battle = ({
                 </span>
                 {mult > 1 && <em className="good"> strong</em>}
                 {mult < 1 && <em className="bad"> weak</em>}
+                {eff && (
+                  <span className="stat">
+                    {' '}
+                    · {Math.round(STATUS_CHANCE * 100)}% {STATUS_INFO[eff].icon}
+                  </span>
+                )}
               </span>
             </button>
           );
@@ -536,6 +620,157 @@ const Battle = ({
   );
 };
 
+const STAT_MAX = { hp: 140, atk: 70, def: 70, spd: 70 };
+
+/** Everything about one creature: stats, moves, evolution, matchups and where it lives. Unfound creatures stay a mystery. */
+const CreatureSheet = ({
+  sp: id,
+  mon,
+  seen,
+  dex,
+  kl,
+  isLead,
+  onLead,
+  onClose,
+}: {
+  sp: string;
+  mon: Mon | undefined;
+  seen: boolean;
+  dex: string[];
+  kl: number;
+  isLead: boolean;
+  onLead: () => void;
+  onClose: () => void;
+}) => {
+  const sp = species(id);
+  const level = mon?.level ?? 1;
+  const st = stats(sp, level);
+  const strongVs = RING.find((e) => typeMult(sp.element, e) > 1)!;
+  const weakTo = RING.find((e) => typeMult(e, sp.element) > 1)!;
+  const evoTo = EVOLVES[id];
+  const evoFrom = EVOLVED_FROM[id];
+  const bossOf = REGIONS.find((r) => r.boss.sp === id);
+  return (
+    <div className="overlay" onClick={onClose}>
+      <div
+        className="sheet creature-sheet"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-label={seen ? sp.name : 'Unknown creature'}
+      >
+        <div className={seen ? '' : 'unseen'}>
+          <Critter sp={id} size={104} gleam={mon?.gleam} />
+        </div>
+        <h2>
+          {seen ? sp.name : '???'}
+          {mon && <span className="meta"> Lv {mon.level}</span>}
+        </h2>
+        <div className="tags center">
+          <El el={sp.element} />
+          <Rar sp={id} />
+        </div>
+        {seen ? (
+          <>
+            <p className="blurb">{sp.blurb}</p>
+            {mon && (
+              <div
+                className="xp"
+                aria-label={`XP ${mon.xp} of ${xpToNext(mon.level)}`}
+              >
+                <i
+                  style={{
+                    width: `${(mon.xp / xpToNext(mon.level)) * 100}%`,
+                  }}
+                />
+              </div>
+            )}
+            <h3>{mon ? `Stats at Lv ${level}` : 'Stats at Lv 1'}</h3>
+            <div className="statbars">
+              {(
+                [
+                  ['HP', 'hp'],
+                  ['Attack', 'atk'],
+                  ['Defence', 'def'],
+                  ['Speed', 'spd'],
+                ] as const
+              ).map(([label, k]) => (
+                <div key={k} className="statbar">
+                  <span>{label}</span>
+                  <div className="xp">
+                    <i
+                      style={{
+                        width: `${Math.min(100, (st[k] / STAT_MAX[k]) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                  <b>{st[k]}</b>
+                </div>
+              ))}
+            </div>
+            <h3>Moves</h3>
+            <ul className="movelist">
+              {movesFor({ sp: id, level: MAX_LEVEL }).map((m, i) => {
+                const eff = moveStatus(m);
+                const at = i === 2 ? HEAVY_AT : 1;
+                return (
+                  <li key={m.id} className={level < at && mon ? 'locked' : ''}>
+                    <b>{m.name}</b>
+                    <El el={m.element} />
+                    <span className="meta">
+                      Power {m.power} · {Math.round(m.acc * 100)}% hit
+                      {eff &&
+                        ` · ${Math.round(STATUS_CHANCE * 100)}% ${STATUS_INFO[eff].icon} ${STATUS_INFO[eff].label.toLowerCase()}`}
+                      {' · '}from Lv {at}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        ) : (
+          <p className="meta">
+            Not found yet. Catch one to learn its stats and moves.
+          </p>
+        )}
+        <h3>Facts</h3>
+        <ul className="facts">
+          <li>
+            Strong against <El el={strongVs} /> · weak to <El el={weakTo} />
+          </li>
+          <li>
+            {evoTo
+              ? `Evolves into ${dex.includes(evoTo) ? species(evoTo).name : '???'} at Lv ${EVOLVE_AT}`
+              : evoFrom
+                ? `Evolves from ${species(evoFrom).name} at Lv ${EVOLVE_AT} (1.25× stats)`
+                : 'Ancient: does not evolve'}
+          </li>
+          <li>
+            Found in:{' '}
+            {regionsOf(id)
+              .map((r) => `${regionUnlocked(r, kl) ? '📍' : '🔒'} ${r.name}`)
+              .join(' · ')}
+          </li>
+          {bossOf && (
+            <li>
+              ♛ Boss of {bossOf.name} ({bossOf.boss.title})
+            </li>
+          )}
+        </ul>
+        <div className="sheet-actions">
+          {mon && !isLead && (
+            <button className="btn" onClick={onLead}>
+              Make lead
+            </button>
+          )}
+          <button className="btn ghost" onClick={onClose}>
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const Starter = ({ onPick }: { onPick: (sp: string) => void }) => (
   <div className="screen center">
     <div className="brand big">Bramblebound</div>
@@ -592,6 +827,12 @@ const Camp = ({
 }) => {
   const [modal, setModal] = useState<'help' | 'board' | 'book' | null>(null);
   const [bookAt, setBookAt] = useState<string>('all');
+  const [detail, setDetail] = useState<{ sp: string; uid?: string } | null>(
+    null
+  );
+  const detailMon = detail?.uid
+    ? save.mons.find((m) => m.uid === detail.uid)
+    : undefined;
   const kl = keeperLevel(save);
   const kx = keeperXp(save);
   const nextRegion = REGIONS.find((r) => r.keeper > kl);
@@ -762,8 +1003,8 @@ const Camp = ({
           <button
             key={m.uid}
             className={`den-mon ${i < PARTY ? 'party' : ''}`}
-            onClick={() => onLead(m.uid)}
-            aria-label={`Lead with ${nameOf(m)}`}
+            onClick={() => setDetail({ sp: m.sp, uid: m.uid })}
+            aria-label={`Details for ${nameOf(m)}`}
           >
             <Critter sp={m.sp} size={48} gleam={m.gleam} />
             <b>{nameOf(m)}</b>
@@ -772,7 +1013,8 @@ const Camp = ({
         ))}
       </div>
       <p className="meta small center-text">
-        First {PARTY} fight. Tap a creature to make it your lead.
+        First {PARTY} fight. Tap a creature for its details or to make it your
+        lead.
       </p>
       {!init.username && (
         <p className="meta small center-text">
@@ -817,6 +1059,14 @@ const Camp = ({
                   Each element beats the next one (1.5×) and is weak to the one
                   before (0.67×). Moves of a creature’s own element hit 1.2×
                   harder. Big moves unlock at Lv {HEAVY_AT}.
+                </p>
+                <p className="meta">
+                  Big moves have a {Math.round(STATUS_CHANCE * 100)}% chance to
+                  leave an <b>effect</b> for {STATUS_TURNS} rounds:{' '}
+                  {Object.values(STATUS_INFO)
+                    .map((x) => `${x.icon} ${x.label} (${x.what})`)
+                    .join(', ')}
+                  .
                 </p>
               </>
             ) : modal === 'book' ? (
@@ -877,9 +1127,11 @@ const Camp = ({
                       bookAt !== 'all' &&
                       bossKeys(region(bookAt)).includes(sp.id);
                     return (
-                      <div
+                      <button
                         key={sp.id}
                         className={`book-mon ${seen ? '' : 'unseen'}`}
+                        onClick={() => setDetail({ sp: sp.id })}
+                        aria-label={`Details for ${seen ? sp.name : 'unknown creature'}`}
                       >
                         <Critter sp={sp.id} size={44} anim="idle" />
                         <b>{seen ? sp.name : '???'}</b>
@@ -896,7 +1148,7 @@ const Camp = ({
                             ))}
                           </small>
                         )}
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
@@ -927,6 +1179,21 @@ const Camp = ({
             </button>
           </div>
         </div>
+      )}
+      {detail && (
+        <CreatureSheet
+          sp={detail.sp}
+          mon={detailMon}
+          seen={save.dex.includes(detail.sp)}
+          dex={save.dex}
+          kl={kl}
+          isLead={detailMon?.uid === save.mons[0]!.uid}
+          onLead={() => {
+            if (detailMon) onLead(detailMon.uid);
+            setDetail(null);
+          }}
+          onClose={() => setDetail(null)}
+        />
       )}
     </div>
   );

@@ -13,6 +13,11 @@ import {
   STRONG,
   WEAK,
   MOVES,
+  STATUS_CHANCE,
+  moveStatus,
+  playerFirst,
+  strike,
+  tickStatus,
   catchChance,
   cleanSave,
   damage,
@@ -237,6 +242,54 @@ test('a boss only fights once every common creature of its region is caught', ()
   const thicket = REGIONS.find((r) => r.id === 'thicket')!;
   assert.deepEqual(bossKeys(thicket), ['thornlet', 'glubb']);
   for (const r of REGIONS) assert.ok(bossKeys(r).length > 0, r.id);
+});
+
+test('status effects: heavy moves cause them, and each one changes the battle', () => {
+  assert.equal(moveStatus(MOVES.kiln!), 'burn');
+  assert.equal(moveStatus(MOVES.flick!), undefined);
+  assert.equal(moveStatus(MOVES.bonk!), undefined);
+  const a = makeMon('cindrel', 10);
+  const d = makeMon('pebblin', 10);
+  // rolls: hit, damage spread, status roll under STATUS_CHANCE
+  const rolls = [0, 1, STATUS_CHANCE - 0.01];
+  const hit = strike(a, d, MOVES.kiln!, () => rolls.shift()!);
+  assert.equal(hit.effect, 'burn');
+  // no second status on top of one
+  const burned = { ...d, status: { kind: 'burn' as const, turns: 3 } };
+  const again = [0, 1, 0];
+  assert.equal(
+    strike(a, burned, MOVES.kiln!, () => again.shift()!).effect,
+    undefined
+  );
+  // burn ticks 1/12 max HP and wears off after its turns
+  let m = burned;
+  for (let i = 0; i < 3; i++) {
+    const t = tickStatus(m);
+    assert.equal(t.dmg, Math.max(1, Math.floor(maxHp(d) / 12)));
+    m = t.mon;
+  }
+  assert.equal(m.status, undefined);
+  // crack and soak change damage; dizzy lowers accuracy; root moves last
+  const base = damage(a, d, MOVES.flick!);
+  assert.ok(
+    damage(a, { ...d, status: { kind: 'crack', turns: 1 } }, MOVES.flick!) >
+      base
+  );
+  assert.ok(
+    damage({ ...a, status: { kind: 'soak', turns: 1 } }, d, MOVES.flick!) < base
+  );
+  assert.equal(
+    strike(
+      { ...a, status: { kind: 'dizzy', turns: 1 } },
+      d,
+      MOVES.bonk!,
+      () => 0.8
+    ).hit,
+    false
+  );
+  const fast = makeMon('puffwing', 10);
+  assert.ok(playerFirst(fast, d));
+  assert.ok(!playerFirst({ ...fast, status: { kind: 'root', turns: 1 } }, d));
 });
 
 test('cleanSave rejects bad input and recomputes hp', () => {
